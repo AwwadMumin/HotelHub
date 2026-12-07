@@ -1,0 +1,236 @@
+@startuml booking
+skinparam classAttributeIconSize 0
+hide empty members
+
+package hotelhub.model {
+  class Money <<Value Object>> {
+    +{static} ZERO : Money
+    -amount : BigDecimal
+    +{static} of(String) : Money
+    +plus(Money) : Money
+    +minus(Money) : Money
+    +times(BigDecimal) : Money
+    +times(int) : Money
+    +round() : Money
+    +amount() : BigDecimal
+  }
+  class DateRange <<Value Object>> {
+    +checkIn() : LocalDate
+    +checkOut() : LocalDate
+    +nights() : int
+    +overlaps(DateRange) : boolean
+  }
+  class Email <<Value Object>> {
+    +value() : String
+  }
+  class Guest {
+    -name : String
+    -phone : String
+    +phone() : Optional<String>
+  }
+  enum MembershipLevel {
+    REGULAR
+    SILVER
+    GOLD
+  }
+  enum Extra {
+    EXTRA_BED
+    AIRPORT_PICKUP
+    LATE_CHECKOUT
+  }
+  enum BookingStatus {
+    PENDING
+    CONFIRMED
+    CHECKED_IN
+    CHECKED_OUT
+    CANCELLED
+    NO_SHOW
+    +holdsRoom() : boolean
+  }
+  class Booking <<Context>> {
+    -id : String
+    -specialRequests : String
+    +pay()
+    +checkIn(LocalDate)
+    +checkOut()
+    +cancel()
+    +markNoShow(LocalDate)
+    +transitionTo(BookingState)
+    +recordPayment(PaymentReceipt)
+    +recordRefund(Money)
+    +status() : BookingStatus
+  }
+}
+
+package hotelhub.booking {
+  class BookingBuilder <<Builder>> {
+    +guest(Guest) : BookingBuilder
+    +room(Room) : BookingBuilder
+    +stay(LocalDate, LocalDate) : BookingBuilder
+    +extra(Extra) : BookingBuilder
+    +specialRequests(String) : BookingBuilder
+    +build() : Booking
+  }
+}
+
+package hotelhub.booking.state {
+  interface BookingState <<State>> {
+    +pay(Booking)
+    +checkIn(Booking, LocalDate)
+    +checkOut(Booking)
+    +cancel(Booking)
+    +markNoShow(Booking, LocalDate)
+    +status() : BookingStatus
+  }
+  abstract class AbstractBookingState
+  class PendingState
+  class ConfirmedState
+  class CheckedInState
+  class CheckedOutState
+  class CancelledState
+  class NoShowState
+}
+
+package hotelhub.command {
+  interface Command <<Command>> {
+    +execute()
+    +undo()
+    +description() : String
+  }
+  class CreateBookingCommand
+  class CheckInCommand
+  class CheckOutCommand
+  class CancelBookingCommand {
+    +refund() : Money
+  }
+  class CommandHistory <<Invoker>> {
+    +execute(Command)
+    +undo() : Optional<Command>
+    +redo() : Optional<Command>
+  }
+}
+
+package hotelhub.repository {
+  interface BookingRepository {
+    +nextId() : String
+    +save(Booking)
+    +remove(String)
+    +findById(String) : Optional<Booking>
+    +findAll() : List<Booking>
+  }
+  interface RoomRepository {
+    +save(Room)
+    +findByNumber(String) : Optional<Room>
+    +findAll() : List<Room>
+  }
+  interface GuestRepository {
+    +save(Guest)
+    +findByEmail(Email) : Optional<Guest>
+    +findAll() : List<Guest>
+  }
+  class InMemoryBookingRepository
+  class InMemoryRoomRepository
+  class InMemoryGuestRepository
+}
+
+package hotelhub.service {
+  class BookingService <<Receiver>> {
+    +book(Booking)
+    +ensureAvailable(Booking)
+    +pay(Booking) : PaymentResult
+    +checkIn(Booking)
+    +checkOut(Booking)
+    +markNoShow(Booking)
+    +cancel(Booking) : Money
+    +publish(Booking)
+  }
+}
+
+package hotelhub.exception {
+  abstract class HotelException
+  class InvalidEmailException
+  class InvalidStateTransitionException
+  class BookingValidationException
+  class RoomNotAvailableException
+  class RefundFailedException
+  class UndoNotAllowedException
+}
+
+package hotelhub.ui {
+  interface Menu {
+    +title() : String
+    +open()
+  }
+  class MainMenu {
+    +run()
+  }
+  class ReceptionistMenu
+}
+
+Booking "0..*" --> "1" Guest
+Booking "0..*" --> "1" Room
+Booking *-- "1" DateRange
+Booking "1" --> "1" Money : total
+Booking "1" --> "1" Money : refunded
+Booking o-- "0..*" Extra
+Booking --> "1" BookingState
+Booking --> "0..1" PaymentReceipt
+Guest *-- "1" Email
+Guest --> "1" MembershipLevel
+BookingState ..> BookingStatus
+
+BookingState <|.. AbstractBookingState
+AbstractBookingState <|-- PendingState
+AbstractBookingState <|-- ConfirmedState
+AbstractBookingState <|-- CheckedInState
+AbstractBookingState <|-- CheckedOutState
+AbstractBookingState <|-- CancelledState
+AbstractBookingState <|-- NoShowState
+
+BookingBuilder ..> Booking : creates
+BookingBuilder --> BookingPricer
+
+Command <|.. CreateBookingCommand
+Command <|.. CheckInCommand
+Command <|.. CheckOutCommand
+Command <|.. CancelBookingCommand
+CommandHistory o-- "0..*" Command
+CommandHistory --> AuditLog
+CreateBookingCommand --> BookingService
+CreateBookingCommand --> BookingRepository
+CreateBookingCommand --> Booking
+CheckInCommand --> BookingService
+CheckInCommand --> Booking
+CheckOutCommand --> BookingService
+CheckOutCommand --> HousekeepingTasks
+CheckOutCommand --> Booking
+CancelBookingCommand --> BookingService
+CancelBookingCommand --> Booking
+
+BookingRepository <|.. InMemoryBookingRepository
+RoomRepository <|.. InMemoryRoomRepository
+GuestRepository <|.. InMemoryGuestRepository
+
+BookingService --> BookingRepository
+BookingService --> PaymentGateway
+BookingService --> "3" RefundPolicy
+BookingService --> BookingEventPublisher
+BookingService ..> BookingEvent : creates
+
+HotelException <|-- InvalidEmailException
+HotelException <|-- InvalidStateTransitionException
+HotelException <|-- BookingValidationException
+HotelException <|-- RoomNotAvailableException
+HotelException <|-- RefundFailedException
+HotelException <|-- UndoNotAllowedException
+
+Menu <|.. ReceptionistMenu
+MainMenu o-- "0..*" Menu
+ReceptionistMenu --> BookingService
+ReceptionistMenu --> CommandHistory
+ReceptionistMenu --> BookingRepository
+ReceptionistMenu --> RoomRepository
+ReceptionistMenu --> GuestRepository
+ReceptionistMenu --> BookingBuilder
+ReceptionistMenu --> HousekeepingTasks
+@enduml
