@@ -167,6 +167,29 @@ package hotelhub.ui {
   class ReceptionistMenu
 }
 
+' Types owned by other packages, shown only as the targets of relationships
+package hotelhub.model.room {
+  abstract class Room
+}
+package hotelhub.pricing {
+  interface BookingPricer
+}
+package hotelhub.payment {
+  interface PaymentGateway
+  class PaymentReceipt
+}
+package hotelhub.refund {
+  interface RefundPolicy
+}
+package hotelhub.notification {
+  interface BookingEventPublisher
+  class BookingEvent
+  interface AuditLog
+}
+package hotelhub.housekeeping {
+  interface HousekeepingTasks
+}
+
 Booking "0..*" --> "1" Guest
 Booking "0..*" --> "1" Room
 Booking *-- "1" DateRange

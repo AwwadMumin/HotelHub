@@ -1,0 +1,101 @@
+@startuml overview
+' Draft: classes of the pricing, rooms, payment, notification, housekeeping and report
+' packages are added when they exist; only their contracts are shown now.
+hide empty members
+left to right direction
+
+package ui {
+  class MainMenu
+  interface Menu
+  class ReceptionistMenu
+}
+package command {
+  interface Command <<Command>>
+  class CommandHistory <<Invoker>>
+  class CreateBookingCommand
+  class CheckInCommand
+  class CheckOutCommand
+  class CancelBookingCommand
+}
+package service {
+  class BookingService
+}
+package booking {
+  class BookingBuilder <<Builder>>
+  interface BookingState <<State>>
+}
+package model {
+  class Booking
+  class Guest
+  class Money <<Value Object>>
+  class DateRange <<Value Object>>
+  class Email <<Value Object>>
+}
+package "model.room" {
+  abstract class Room
+}
+package repository {
+  interface BookingRepository <<Repository>>
+  interface RoomRepository <<Repository>>
+  interface GuestRepository <<Repository>>
+}
+package "room.factory" {
+  interface RoomFactory <<Factory Method>>
+}
+package pricing {
+  interface BookingPricer
+  interface PricingPolicy <<Strategy>>
+  interface PriceCalculator <<Decorator>>
+}
+package refund {
+  interface RefundPolicy <<Strategy>>
+}
+package payment {
+  interface PaymentGateway <<Adapter>>
+}
+package notification {
+  interface BookingEventPublisher <<Observer>>
+  interface BookingEventListener <<Observer>>
+  interface AuditLog
+}
+package housekeeping {
+  interface HousekeepingTasks
+}
+
+Menu <|.. ReceptionistMenu
+MainMenu o-- "0..*" Menu
+ReceptionistMenu --> CommandHistory
+ReceptionistMenu --> BookingService
+ReceptionistMenu --> BookingBuilder
+ReceptionistMenu --> BookingRepository
+ReceptionistMenu --> RoomRepository
+ReceptionistMenu --> GuestRepository
+
+CommandHistory o-- "0..*" Command
+CommandHistory --> AuditLog
+Command <|.. CreateBookingCommand
+Command <|.. CheckInCommand
+Command <|.. CheckOutCommand
+Command <|.. CancelBookingCommand
+CreateBookingCommand --> BookingService
+CheckInCommand --> BookingService
+CheckOutCommand --> BookingService
+CancelBookingCommand --> BookingService
+CheckOutCommand --> HousekeepingTasks
+
+BookingService --> BookingRepository
+BookingService --> PaymentGateway
+BookingService --> RefundPolicy
+BookingService --> BookingEventPublisher
+
+BookingBuilder ..> Booking : creates
+BookingBuilder --> BookingPricer
+Booking --> "1" BookingState
+Booking "0..*" --> "1" Guest
+Booking "0..*" --> "1" Room
+Booking *-- "1" DateRange
+Booking --> Money
+Guest *-- "1" Email
+RoomFactory ..> Room : creates
+BookingEventPublisher --> "0..*" BookingEventListener
+@enduml
