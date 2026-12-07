@@ -1,0 +1,1 @@
+package hotelhub.room.factory;
