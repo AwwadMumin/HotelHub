@@ -12,6 +12,10 @@ import hotelhub.pricing.PricingPolicy;
 import hotelhub.pricing.StandardPricingPolicy;
 import hotelhub.pricing.StandardVatPolicy;
 import hotelhub.refund.StandardRefundPolicy;
+import hotelhub.refund.GoldRefundPolicy;
+import hotelhub.refund.MembershipRefundPolicy;
+import hotelhub.refund.RefundPolicy;
+import hotelhub.model.MembershipLevel;
 import hotelhub.repository.InMemoryBookingRepository;
 import hotelhub.repository.InMemoryRoomRepository;
 import hotelhub.room.factory.RoomLoader;
@@ -75,8 +79,10 @@ public final class ScenarioHarnessFactory {
         SimpleBookingEventPublisher publisher = new SimpleBookingEventPublisher();
         BookingAvailability availability = new BookingAvailability(bookings);
         PricingPolicy pricing = new StandardPricingPolicy();
+        RefundPolicy refunds = new MembershipRefundPolicy(new StandardRefundPolicy(),
+                Map.of(MembershipLevel.GOLD, new GoldRefundPolicy()));
         BookingService bookingService = new BookingService(rooms, bookings, payments, housekeeping, history,
-                pricing, new StandardRefundPolicy(), new StandardVatPolicy(), clock, publisher, availability);
+                pricing, refunds, new StandardVatPolicy(), clock, publisher, availability);
         ReportService reports = new ReportService(rooms, bookings);
         HotelService service = new HotelService(bookingService, payments, housekeeping, reports);
         return new ScenarioHarness(rooms, bookings, single, dbl, suite, publisher, service, clock);

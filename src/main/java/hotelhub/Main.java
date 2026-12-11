@@ -16,6 +16,10 @@ import hotelhub.pricing.PricingPolicy;
 import hotelhub.pricing.StandardPricingPolicy;
 import hotelhub.pricing.RamadanPricingPolicy;
 import hotelhub.refund.StandardRefundPolicy;
+import hotelhub.refund.GoldRefundPolicy;
+import hotelhub.refund.MembershipRefundPolicy;
+import hotelhub.refund.RefundPolicy;
+import hotelhub.model.MembershipLevel;
 import hotelhub.notification.SimpleBookingEventPublisher;
 import hotelhub.notification.ConsoleEmailListener;
 import hotelhub.notification.ConsoleSmsListener;
@@ -81,8 +85,10 @@ public class Main {
         HousekeepingService housekeeping = new HousekeepingService(rooms);
         CommandHistory history = new CommandHistory(new ConsoleAuditLog(System.out));
         BookingAvailability availability = new BookingAvailability(bookings);
+        RefundPolicy refundPolicy = new MembershipRefundPolicy(new StandardRefundPolicy(),
+                Map.of(MembershipLevel.GOLD, new GoldRefundPolicy()));
         BookingService bookingService = new BookingService(rooms, bookings, payments, housekeeping,
-                history, pricingPolicies.get("STANDARD"), new StandardRefundPolicy(),
+                history, pricingPolicies.get("STANDARD"), refundPolicy,
                 new StandardVatPolicy(), clock, events, availability);
         ReportService reports = new ReportService(rooms, bookings);
         HotelService service = new HotelService(bookingService, payments, housekeeping, reports);
