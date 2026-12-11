@@ -8,7 +8,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /** Delegates charges to the selected provider and refunds to the original provider. */
-public final class SwitchablePaymentGateway implements PaymentGateway {
+public final class SwitchablePaymentGateway implements PaymentGateway, PaymentProviderSelector {
     private final Map<String, PaymentGateway> providers;
     private String activeProvider;
 

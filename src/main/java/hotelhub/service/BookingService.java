@@ -9,7 +9,6 @@ import hotelhub.command.CreateBookingCommand;
 import hotelhub.command.PayBookingCommand;
 import hotelhub.command.MarkNoShowCommand;
 import hotelhub.exception.BookingNotFoundException;
-import hotelhub.exception.PastCheckInDateException;
 import hotelhub.exception.RoomNotAvailableException;
 import hotelhub.exception.RoomNotFoundException;
 import hotelhub.model.Booking;
@@ -26,10 +25,7 @@ import hotelhub.refund.RefundPolicy;
 import hotelhub.repository.BookingRepository;
 import hotelhub.repository.RoomRepository;
 import java.time.Clock;
-import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /** Owns booking creation and lifecycle use cases. */
@@ -42,14 +38,15 @@ public final class BookingService {
     private final Clock clock;
     private final BookingEventPublisher events;
     private final VatPolicy vatPolicy;
-    private final Map<String, Money> refundTotals = new HashMap<>();
+    private final BookingAvailability availability;
     private PricingPolicy pricing;
     private RefundPolicy refunds;
 
     public BookingService(RoomRepository rooms, BookingRepository bookings,
                           PaymentService payments, HousekeepingService housekeeping,
                           CommandHistory history, PricingPolicy pricing, RefundPolicy refunds,
-                          VatPolicy vatPolicy, Clock clock, BookingEventPublisher events) {
+                          VatPolicy vatPolicy, Clock clock, BookingEventPublisher events,
+                          BookingAvailability availability) {
         this.rooms = Objects.requireNonNull(rooms);
         this.bookings = Objects.requireNonNull(bookings);
         this.payments = Objects.requireNonNull(payments);
@@ -60,6 +57,7 @@ public final class BookingService {
         this.vatPolicy = Objects.requireNonNull(vatPolicy);
         this.clock = Objects.requireNonNull(clock);
         this.events = Objects.requireNonNull(events);
+        this.availability = Objects.requireNonNull(availability);
     }
 
     public void setPricing(PricingPolicy pricing) { this.pricing = Objects.requireNonNull(pricing); }
@@ -68,31 +66,23 @@ public final class BookingService {
     public Booking create(Guest guest, String roomNumber, DateRange stay,
                           boolean extraBed, boolean airportPickup,
                           boolean lateCheckout, String specialRequests) {
-        if (stay.checkIn().isBefore(LocalDate.now(clock))) {
-            throw new PastCheckInDateException("Check-in date cannot be in the past");
-        }
         Room room = rooms.find(roomNumber)
                 .orElseThrow(() -> new RoomNotFoundException("Room not found: " + roomNumber));
         if (!room.status().isBookable()) {
             throw new RoomNotAvailableException("Room " + roomNumber + " is under maintenance");
         }
-        boolean overlapsExistingStay = bookings.findAll().stream()
-                .anyMatch(existing -> existing.room().number().equals(room.number())
-                        && existing.blocksRoomDates() && existing.stay().overlaps(stay));
-        if (overlapsExistingStay) {
-            throw new RoomNotAvailableException("Room is not available for those dates");
-        }
+        availability.ensureAvailable(room, stay, null);
 
-        Booking booking = new BookingBuilder(clock).guest(guest).room(room).stay(stay)
+        Booking booking = new BookingBuilder(clock, vatPolicy).guest(guest).room(room).stay(stay)
                 .extraBed(extraBed).airportPickup(airportPickup).lateCheckout(lateCheckout)
-                .specialRequests(specialRequests).build(pricing, vatPolicy);
+                .specialRequests(specialRequests).build(pricing);
         history.execute(new CreateBookingCommand(booking, bookings, events));
         return booking;
     }
 
     public PaymentResult pay(String id) {
         Booking booking = booking(id);
-        PayBookingCommand command = new PayBookingCommand(booking, payments, bookings, events);
+        PayBookingCommand command = new PayBookingCommand(booking, payments, availability, events);
         history.execute(command);
         return command.result();
     }
@@ -100,7 +90,7 @@ public final class BookingService {
     public Money cancel(String id) {
         Booking booking = booking(id);
         CancelBookingCommand command = new CancelBookingCommand(
-                booking, refunds, clock, payments, refundTotals, events);
+                booking, refunds, clock, payments, availability, bookings, events);
         history.execute(command);
         return command.refundAmount();
     }
@@ -119,9 +109,7 @@ public final class BookingService {
 
     public List<Booking> allBookings() { return bookings.findAll(); }
     public List<Room> allRooms() { return rooms.findAll(); }
-    public Money refundAmount(String bookingId) {
-        return refundTotals.getOrDefault(bookingId, Money.ZERO);
-    }
+    public Money refundAmount(String bookingId) { return booking(bookingId).refundAmount(); }
     public void undo() { history.undo(); }
     public void redo() { history.redo(); }
 

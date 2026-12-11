@@ -30,14 +30,17 @@ public final class HotelConsoleMenu implements Menu {
     private final Scanner in;
     private final PrintStream out;
     private final AdjustableClock clock;
+    private final AcceptanceScenarios acceptanceScenarios;
 
     public HotelConsoleMenu(HotelService service, Set<String> paymentProviders,
                             Map<String, PricingPolicy> pricingPolicies, AdjustableClock clock,
+                            AcceptanceScenarios acceptanceScenarios,
                             Scanner input, PrintStream output) {
         this.service = Objects.requireNonNull(service);
         this.paymentProviders = Set.copyOf(paymentProviders);
         this.pricingPolicies = Map.copyOf(pricingPolicies);
         this.clock = Objects.requireNonNull(clock);
+        this.acceptanceScenarios = Objects.requireNonNull(acceptanceScenarios);
         this.in = Objects.requireNonNull(input);
         this.out = Objects.requireNonNull(output);
     }
@@ -53,7 +56,7 @@ public final class HotelConsoleMenu implements Menu {
                     case "1" -> receptionist();
                     case "2" -> housekeeping();
                     case "3" -> manager();
-                    case "4" -> new AcceptanceScenarios().run(out);
+                    case "4" -> acceptanceScenarios.run(out);
                     case "0" -> done = true;
                     default -> out.println("Invalid choice");
                 }

@@ -9,8 +9,8 @@ import hotelhub.model.Money;
 import hotelhub.model.room.Room;
 import hotelhub.pricing.PricingContext;
 import hotelhub.pricing.PricingPolicy;
-import hotelhub.pricing.StandardVatPolicy;
 import hotelhub.pricing.VatPolicy;
+import hotelhub.exception.PastCheckInDateException;
 import hotelhub.pricing.extras.AirportPickup;
 import hotelhub.pricing.extras.BasePriceCalculator;
 import hotelhub.pricing.extras.ExtraBed;
@@ -32,9 +32,11 @@ public final class BookingBuilder {
     private boolean lateCheckout;
     private String specialRequests = "";
     private final Clock clock;
+    private final VatPolicy vatPolicy;
 
-    public BookingBuilder(Clock clock) {
+    public BookingBuilder(Clock clock, VatPolicy vatPolicy) {
         this.clock = Objects.requireNonNull(clock);
+        this.vatPolicy = Objects.requireNonNull(vatPolicy);
     }
 
     public BookingBuilder guest(Guest guest) {
@@ -73,12 +75,11 @@ public final class BookingBuilder {
     }
 
     public Booking build(PricingPolicy pricingPolicy) {
-        return build(pricingPolicy, new StandardVatPolicy());
-    }
-
-    public Booking build(PricingPolicy pricingPolicy, VatPolicy vatPolicy) {
         if (guest == null || room == null || stay == null) {
             throw new IncompleteBookingException("Guest, room and dates are required");
+        }
+        if (stay.checkIn().isBefore(java.time.LocalDate.now(clock))) {
+            throw new PastCheckInDateException("Check-in date cannot be in the past");
         }
 
         PriceCalculator calculator = new BasePriceCalculator(room, stay.nights());

@@ -26,6 +26,10 @@ import hotelhub.service.BookingService;
 import hotelhub.service.PaymentService;
 import hotelhub.service.HousekeepingService;
 import hotelhub.service.ReportService;
+import hotelhub.service.BookingAvailability;
+import hotelhub.scenario.AcceptanceScenarios;
+import hotelhub.scenario.ScenarioHarnessFactory;
+import hotelhub.scenario.ScenarioFakeGateway;
 import hotelhub.command.CommandHistory;
 import hotelhub.notification.ConsoleAuditLog;
 import hotelhub.ui.HotelConsoleMenu;
@@ -56,6 +60,13 @@ public class Main {
         Map<String, PaymentGateway> gateways = Map.of(
                 "PAYFAST", new PayFastAdapter(new com.thirdparty.PayFastClient(), "hotel-demo-key"),
                 "GLOBALPAY", new GlobalPayAdapter(new com.thirdparty.GlobalPayGateway(), "hotel-demo-token"));
+        Map<String, PaymentGateway> scenarioGateways = Map.of(
+                "PAYFAST", new ScenarioFakeGateway("PAYFAST", new java.math.BigDecimal("5000")),
+                "GLOBALPAY", new ScenarioFakeGateway("GLOBALPAY", new java.math.BigDecimal("3000")));
+        ScenarioHarnessFactory scenarioHarnesses = new ScenarioHarnessFactory(
+                InMemoryRoomRepository::new, InMemoryBookingRepository::new, loader,
+                gateways, scenarioGateways);
+        AcceptanceScenarios acceptanceScenarios = new AcceptanceScenarios(scenarioHarnesses);
         SimpleBookingEventPublisher events = new SimpleBookingEventPublisher();
         events.subscribe(new ConsoleEmailListener(System.out));
         events.subscribe(new ConsoleSmsListener(System.out));
@@ -66,17 +77,18 @@ public class Main {
                 "RAMADAN", new RamadanPricingPolicy());
         String initialProvider = System.getenv().getOrDefault("HOTELHUB_PAYMENT_PROVIDER", "PAYFAST");
         SwitchablePaymentGateway activeGateway = new SwitchablePaymentGateway(gateways, initialProvider);
-        PaymentService payments = new PaymentService(activeGateway);
+        PaymentService payments = new PaymentService(activeGateway, activeGateway);
         HousekeepingService housekeeping = new HousekeepingService(rooms);
         CommandHistory history = new CommandHistory(new ConsoleAuditLog(System.out));
+        BookingAvailability availability = new BookingAvailability(bookings);
         BookingService bookingService = new BookingService(rooms, bookings, payments, housekeeping,
                 history, pricingPolicies.get("STANDARD"), new StandardRefundPolicy(),
-                new StandardVatPolicy(), clock, events);
-        ReportService reports = new ReportService(rooms, bookings, bookingService::refundAmount);
+                new StandardVatPolicy(), clock, events, availability);
+        ReportService reports = new ReportService(rooms, bookings);
         HotelService service = new HotelService(bookingService, payments, housekeeping, reports);
         Scanner input = new Scanner(System.in);
         List<Menu> menus = List.of(new HotelConsoleMenu(service, activeGateway.availableProviders(),
-                pricingPolicies, clock, input, System.out));
+                pricingPolicies, clock, acceptanceScenarios, input, System.out));
         new MainMenu(menus, input, System.out).run();
     }
 }

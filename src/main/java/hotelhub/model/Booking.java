@@ -21,6 +21,7 @@ public class Booking {
     private BookingState state;
     private final Deque<BookingState> previousStates = new ArrayDeque<>();
     private PaymentReceipt receipt;
+    private Money refundAmount = Money.ZERO;
     private final String specialRequests;
     private final Instant createdAt;
     public Booking(String id, Guest guest, Room room, DateRange stay, Money total,
@@ -59,6 +60,10 @@ public class Booking {
         this.receipt = Objects.requireNonNull(paymentReceipt, "paymentReceipt");
     }
 
+    public void recordRefund(Money amount) {
+        this.refundAmount = Objects.requireNonNull(amount, "amount");
+    }
+
     public String id() { return id; }
     public Guest guest() { return guest; }
     public Room room() { return room; }
@@ -74,6 +79,7 @@ public class Booking {
     public boolean needsHousekeeping() { return state.needsHousekeeping(); }
     public Money revenueContribution(Money refund) { return state.revenueContribution(total, refund); }
     public Optional<PaymentReceipt> receipt() { return Optional.ofNullable(receipt); }
+    public Money refundAmount() { return refundAmount; }
     public String specialRequests() { return specialRequests; }
     public Instant createdAt() { return createdAt; }
 }

@@ -2,7 +2,7 @@
 
 A console-based rebuild of the Nablus Grand Hotel booking system in object-oriented Java. Final project for Advanced Software Engineering, An-Najah National University.
 
-> **Implementation status:** The core console application is implemented. With JDK 17, the source compiles, all 11 JUnit tests pass, and the menu reports 28/28 acceptance and regression scenarios passing. The final course report still needs the actual change request and verified team contribution details.
+> **Implementation status:** The core console application is implemented. With JDK 17, the source compiles, all 14 JUnit tests pass, and the menu reports 29/29 acceptance and regression scenarios passing. The final course report still needs the actual change request and verified team contribution details.
 
 ## Requirements
 
@@ -35,7 +35,7 @@ Enter the number of a menu entry to open it, or `0` to exit. In the acceptance-s
 | Housekeeping | List cleaning tasks and mark rooms clean |
 | Manager | Switch pricing and payment providers, export monthly occupancy and revenue reports, set the demonstration date |
 
-The acceptance screen runs 28 acceptance and regression scenarios and prints each expected result beside the actual result. The suite includes Appendix A scenarios and checks for past dates, undo behavior, and overlapping pending bookings. Unpaid `PENDING` bookings do not block dates or count toward occupancy. Room availability is checked again before payment so overlapping bookings cannot both be confirmed.
+The acceptance screen runs 29 acceptance and regression scenarios and prints each expected result beside the actual result. The suite includes Appendix A scenarios and checks for past dates, undo behavior, overlapping bookings, and cancellation undo conflicts. Unpaid `PENDING` bookings do not block dates or count toward occupancy. Room availability is checked before creation, payment, and undoing a cancellation so overlapping bookings cannot be confirmed or restored.
 
 ## Configuration
 

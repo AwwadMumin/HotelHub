@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import hotelhub.booking.state.States;
 import hotelhub.booking.BookingBuilder;
 import hotelhub.exception.InvalidStateTransitionException;
+import hotelhub.exception.PastCheckInDateException;
 import hotelhub.model.Booking;
 import hotelhub.model.BookingStatus;
 import hotelhub.model.DateRange;
@@ -16,6 +17,7 @@ import hotelhub.model.Money;
 import hotelhub.model.room.RoomStatus;
 import hotelhub.model.room.SingleRoom;
 import hotelhub.model.room.SuiteRoom;
+import hotelhub.model.room.DoubleRoom;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Clock;
@@ -25,16 +27,34 @@ import org.junit.jupiter.api.Test;
 
 class PricingAndStateTest {
     @Test
+    void doubleRoomSeparatesRoomAndBreakfastRates() {
+        Money total = new DoubleRoom("201", RoomStatus.AVAILABLE).charges(3);
+        assertEquals(Money.of("270.00"), total);
+    }
+
+    @Test
+    void builderRejectsCheckInBeforeItsInjectedClockDate() {
+        Guest guest = new Guest("Test Guest", new Email("guest@example.com"), null, MembershipLevel.REGULAR);
+        Clock clock = Clock.fixed(Instant.parse("2026-03-01T00:00:00Z"), ZoneOffset.UTC);
+        BookingBuilder builder = new BookingBuilder(clock, new StandardVatPolicy())
+                .guest(guest)
+                .room(new SingleRoom("101", RoomStatus.AVAILABLE))
+                .stay(new DateRange(LocalDate.of(2026, 2, 28), LocalDate.of(2026, 3, 1)));
+
+        assertThrows(PastCheckInDateException.class, () -> builder.build(new StandardPricingPolicy()));
+    }
+
+    @Test
     void suitePricingMatchesSpecifiedP3Total() {
         Guest guest = new Guest("Test Guest", new Email("guest@example.com"), null, MembershipLevel.GOLD);
         Clock clock = Clock.fixed(Instant.parse("2026-06-01T00:00:00Z"), ZoneOffset.UTC);
-        Booking booking = new BookingBuilder(clock)
+        Booking booking = new BookingBuilder(clock, new StandardVatPolicy())
                 .guest(guest)
                 .room(new SuiteRoom("301", RoomStatus.AVAILABLE))
                 .stay(new DateRange(LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 9)))
                 .airportPickup(true)
                 .lateCheckout(true)
-                .build(new StandardPricingPolicy(), new StandardVatPolicy());
+                .build(new StandardPricingPolicy());
 
         assertEquals(Money.of("1702.56"), booking.total());
     }

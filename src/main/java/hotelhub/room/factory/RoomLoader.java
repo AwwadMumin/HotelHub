@@ -5,10 +5,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import hotelhub.exception.InvalidRoomConfigurationException;
 public final class RoomLoader {
-    private final RoomFactory factory;
-    public RoomLoader(RoomFactory factory) { this.factory = factory; }
+    private final RoomFactoryRegistry factory;
+    public RoomLoader(RoomFactoryRegistry factory) { this.factory = factory; }
     public List<Room> load(Path path) throws IOException {
         try (var lines = Files.lines(path)) {
             return lines.map(String::trim).filter(s -> !s.isEmpty() && !s.startsWith("#")).map(line -> {
@@ -16,7 +17,14 @@ public final class RoomLoader {
                 if (p.length < 2 || p.length > 3) {
                     throw new InvalidRoomConfigurationException("Invalid room row: " + line);
                 }
-                RoomStatus status = p.length == 3 ? RoomStatus.valueOf(p[2].trim().toUpperCase()) : RoomStatus.AVAILABLE;
+                RoomStatus status;
+                try {
+                    status = p.length == 3
+                            ? RoomStatus.valueOf(p[2].trim().toUpperCase(Locale.ROOT))
+                            : RoomStatus.AVAILABLE;
+                } catch (IllegalArgumentException exception) {
+                    throw new InvalidRoomConfigurationException("Invalid room status in row: " + line);
+                }
                 return factory.create(p[0], p[1].trim(), status);
             }).toList();
         }

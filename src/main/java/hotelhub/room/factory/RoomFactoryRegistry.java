@@ -1,29 +1,33 @@
 package hotelhub.room.factory;
 
 import hotelhub.exception.UnknownRoomTypeException;
-import hotelhub.model.room.DoubleRoom;
 import hotelhub.model.room.Room;
 import hotelhub.model.room.RoomStatus;
-import hotelhub.model.room.SingleRoom;
-import hotelhub.model.room.SuiteRoom;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.BiFunction;
+import java.util.Objects;
 
-/** Registry-backed factory; adding a room type does not change the loader. */
-public final class RoomFactoryRegistry implements RoomFactory {
-    private final Map<String, BiFunction<String, RoomStatus, Room>> creators = Map.of(
-            "SINGLE", SingleRoom::new,
-            "DOUBLE", DoubleRoom::new,
-            "SUITE", SuiteRoom::new);
+/** Selects the type-specific factory for a room definition. */
+public final class RoomFactoryRegistry {
+    private final Map<String, RoomFactory> factories;
 
-    @Override
+    public RoomFactoryRegistry() {
+        this(Map.of(
+                "SINGLE", new SingleRoomFactory(),
+                "DOUBLE", new DoubleRoomFactory(),
+                "SUITE", new SuiteRoomFactory()));
+    }
+
+    public RoomFactoryRegistry(Map<String, RoomFactory> factories) {
+        this.factories = Map.copyOf(Objects.requireNonNull(factories));
+    }
+
     public Room create(String type, String number, RoomStatus status) {
         String key = type.trim().toUpperCase(Locale.ROOT);
-        BiFunction<String, RoomStatus, Room> creator = creators.get(key);
-        if (creator == null) {
+        RoomFactory factory = factories.get(key);
+        if (factory == null) {
             throw new UnknownRoomTypeException("Unknown room type: " + type);
         }
-        return creator.apply(number, status);
+        return factory.create(number, status);
     }
 }

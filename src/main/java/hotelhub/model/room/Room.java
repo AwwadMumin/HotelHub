@@ -30,12 +30,6 @@ public abstract class Room {
     }
 
     private static boolean isAllowedStatusChange(RoomStatus from, RoomStatus to) {
-        if (from == to) return true;
-        return switch (from) {
-            case AVAILABLE -> to == RoomStatus.OCCUPIED || to == RoomStatus.MAINTENANCE;
-            case OCCUPIED -> to == RoomStatus.DIRTY || to == RoomStatus.AVAILABLE;
-            case DIRTY -> to == RoomStatus.AVAILABLE || to == RoomStatus.OCCUPIED;
-            case MAINTENANCE -> to == RoomStatus.AVAILABLE;
-        };
+        return from.allowsTransitionTo(to);
     }
 }

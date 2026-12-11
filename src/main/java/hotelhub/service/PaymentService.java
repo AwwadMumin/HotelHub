@@ -4,19 +4,22 @@ import hotelhub.model.Booking;
 import hotelhub.model.Money;
 import hotelhub.payment.PaymentReceipt;
 import hotelhub.payment.PaymentResult;
-import hotelhub.payment.SwitchablePaymentGateway;
+import hotelhub.payment.PaymentGateway;
+import hotelhub.payment.PaymentProviderSelector;
 import java.util.Objects;
 
 /** Application service for payment operations through the configured gateway. */
 public final class PaymentService {
-    private final SwitchablePaymentGateway gateway;
+    private final PaymentGateway gateway;
+    private final PaymentProviderSelector providerSelector;
 
-    public PaymentService(SwitchablePaymentGateway gateway) {
+    public PaymentService(PaymentGateway gateway, PaymentProviderSelector providerSelector) {
         this.gateway = Objects.requireNonNull(gateway);
+        this.providerSelector = Objects.requireNonNull(providerSelector);
     }
 
     public void setProvider(String provider) {
-        gateway.setProvider(provider);
+        providerSelector.setProvider(provider);
     }
 
     public PaymentResult pay(Booking booking) {
