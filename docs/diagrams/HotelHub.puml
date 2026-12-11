@@ -49,6 +49,7 @@ package "Services and persistence" {
   -history: CommandHistory
   -pricing: PricingPolicy
   -refunds: RefundPolicy
+  -availability: BookingAvailability
   +create(...): Booking
   +pay(id): PaymentResult
   +cancel(id): Money
@@ -72,6 +73,10 @@ package "Services and persistence" {
   +removePendingTask(roomNumber): void
   +clean(roomNumber): void
   +tasks(): List<HousekeepingTask>
+}
+ class BookingAvailability {
+  -bookings: BookingRepository
+  +ensureAvailable(room, stay, exceptBookingId): void
 }
  class ReportService {
   -rooms: RoomRepository
@@ -231,7 +236,7 @@ package "Booking domain" {
 }
  class HousekeepingTask {
   -roomNumber: String
-  -status: TaskStatus
+  -status: HousekeepingTask.Status
   +complete(): void
 }
 }
@@ -255,6 +260,14 @@ package "Policies and payment" {
   +refundFor(paid, checkIn, today, level): Money
 }
  class StandardRefundPolicy {
+  +refundFor(paid, checkIn, today, level): Money
+}
+ class GoldRefundPolicy {
+  +refundFor(paid, checkIn, today, level): Money
+}
+ class MembershipRefundPolicy {
+  -defaultPolicy: RefundPolicy
+  -policiesByLevel: Map<MembershipLevel, RefundPolicy>
   +refundFor(paid, checkIn, today, level): Money
 }
  interface PaymentGateway <<Target>> {
@@ -352,6 +365,8 @@ Main ..> HotelService : configures
 Main ..> BookingService : injects
 Main ..> CommandHistory : injects
 Main ..> ReportService : injects
+Main ..> BookingAvailability : injects
+Main ..> MembershipRefundPolicy : configures
 Main ..> PayFastAdapter
 Main ..> GlobalPayAdapter
 MainMenu --> Menu
@@ -364,6 +379,9 @@ HotelService --> ReportService
 BookingService --> BookingRepository
 BookingService --> RoomRepository
 BookingService --> CommandHistory : injected
+BookingService --> BookingAvailability : checks dates
+BookingAvailability --> BookingRepository
+BookingService --> RefundPolicy
 BookingService ..> BookingBuilder : creates
 BookingService ..> MarkNoShowCommand : creates
 BookingBuilder ..> PricingPolicy
@@ -391,6 +409,9 @@ StandardPricingPolicy ..|> PricingPolicy
 RamadanPricingPolicy ..|> PricingPolicy
 StandardVatPolicy ..|> VatPolicy
 StandardRefundPolicy ..|> RefundPolicy
+GoldRefundPolicy ..|> RefundPolicy
+MembershipRefundPolicy ..|> RefundPolicy
+MembershipRefundPolicy o--> "1..*" RefundPolicy : selects by level
 PayFastAdapter ..|> PaymentGateway
 GlobalPayAdapter ..|> PaymentGateway
 PayFastAdapter --> PayFastClient : holds client

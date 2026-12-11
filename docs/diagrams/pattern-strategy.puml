@@ -8,9 +8,14 @@ class StandardPricingPolicy <<ConcreteStrategy>>
 class RamadanPricingPolicy <<ConcreteStrategy>>
 interface RefundPolicy <<Strategy>>
 class StandardRefundPolicy <<ConcreteStrategy>>
+class GoldRefundPolicy <<ConcreteStrategy>>
+class MembershipRefundPolicy <<ConcreteStrategy>>
 BookingService --> PricingPolicy : uses
 BookingService --> RefundPolicy : uses
 StandardPricingPolicy ..|> PricingPolicy
 RamadanPricingPolicy ..|> PricingPolicy
 StandardRefundPolicy ..|> RefundPolicy
+GoldRefundPolicy ..|> RefundPolicy
+MembershipRefundPolicy ..|> RefundPolicy
+MembershipRefundPolicy o--> RefundPolicy : selects by membership level
 @enduml

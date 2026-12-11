@@ -42,7 +42,7 @@ class AcceptanceScenariosTest {
                 "U5 | expected: REJECTED; CHECKED_IN; OCCUPIED | actual: REJECTED; CHECKED_IN; OCCUPIED | PASS"),
                 report);
         assertTrue(report.contains(
-                "U6 | expected: 0; APPROVED; REJECTED; CONFIRMED; PENDING; 2 | actual: 0; APPROVED; REJECTED; CONFIRMED; PENDING; 2 | PASS"),
+                "U6 | expected: 0; REJECTED; APPROVED; CONFIRMED; 2 | actual: 0; REJECTED; APPROVED; CONFIRMED; 2 | PASS"),
                 report);
         assertTrue(report.contains(
                 "U7 | expected: REJECTED; CANCELLED | actual: REJECTED; CANCELLED | PASS"), report);

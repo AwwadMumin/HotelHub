@@ -23,12 +23,12 @@ import java.io.IOException;
 import java.time.*;
 import java.nio.file.Path;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /** Repeatable, in-process execution of Appendix A using the application services. */
 public final class AcceptanceScenarios {
     private final List<String[]> results = new ArrayList<>();
     private final ScenarioHarnessFactory harnessFactory;
+    private String lastMessage = "";
 
     public AcceptanceScenarios(ScenarioHarnessFactory harnessFactory) {
         this.harnessFactory = Objects.requireNonNull(harnessFactory);
@@ -42,6 +42,7 @@ public final class AcceptanceScenarios {
             boolean ok = row[1].equals(row[2]);
             if (ok) passed++;
             out.printf(Locale.ROOT, "%s | expected: %s | actual: %s | %s%n", row[0], row[1], row[2], ok ? "PASS" : "FAIL");
+            if (!row[3].isEmpty()) out.printf(Locale.ROOT, "     message: %s%n", row[3]);
         }
         out.printf(Locale.ROOT, "Acceptance scenarios: %d/%d passed%n", passed, results.size());
     }
@@ -68,7 +69,8 @@ public final class AcceptanceScenarios {
         ScenarioHarness h2 = harnessFactory.create("2026-10-01", true);
         Booking y2 = h2.create(h2.guest(MembershipLevel.REGULAR), h2.suite, "2026-11-01", 20, false, false, false);
         h2.service.setProvider("GLOBALPAY"); PaymentResult declined = h2.service.pay(y2.id());
-        add("Y2", "DECLINED; PENDING", (declined.isSuccessful() ? "APPROVED" : "DECLINED") + "; " + y2.status());
+        add("Y2", "DECLINED; PENDING", (declined.isSuccessful() ? "APPROVED" : "DECLINED") + "; " + y2.status(),
+                declined.message());
         h2.service.setProvider("PAYFAST"); PaymentResult retry = h2.service.pay(y2.id());
         add("Y3", "APPROVED; CONFIRMED", (retry.isSuccessful() ? "APPROVED" : "DECLINED") + "; " + y2.status());
     }
@@ -87,24 +89,25 @@ public final class AcceptanceScenarios {
     }
 
     private void lifecycle() {
-        ScenarioHarness h1 = harnessFactory.create("2026-03-01"); Booking existing = h1.create(h1.guest(MembershipLevel.REGULAR), h1.dbl, "2026-03-10", 3, false, false, false);
-        h1.service.pay(existing.id());
+        ScenarioHarness h1 = harnessFactory.create("2026-03-01");
+        h1.create(h1.guest(MembershipLevel.REGULAR), h1.dbl, "2026-03-10", 3, false, false, false);
         String overlap = attempt(() -> h1.create(h1.guest(MembershipLevel.REGULAR), h1.dbl, "2026-03-12", 2, false, false, false));
-        add("L1", "REJECTED", overlap);
+        add("L1", "REJECTED", overlap, lastMessage);
         String adjacent = attempt(() -> h1.create(h1.guest(MembershipLevel.REGULAR), h1.dbl, "2026-03-13", 2, false, false, false));
         add("L2", "ACCEPTED", adjacent.equals("ACCEPTED") ? adjacent : "REJECTED");
         ScenarioHarness h3 = harnessFactory.create("2026-03-01");
         Room maintenance = h3.rooms.find("302").orElseThrow();
-        add("L3", "REJECTED", attempt(() -> h3.create(h3.guest(MembershipLevel.REGULAR), maintenance, "2026-03-10", 1, false, false, false)));
+        add("L3", "REJECTED", attempt(() -> h3.create(h3.guest(MembershipLevel.REGULAR), maintenance, "2026-03-10", 1, false, false, false)), lastMessage);
         ScenarioHarness h4 = harnessFactory.create("2026-03-10"); Booking pending = h4.create(h4.guest(MembershipLevel.REGULAR), h4.single, "2026-03-10", 1, false, false, false);
-        add("L4", "REJECTED", attempt(() -> h4.service.checkIn(pending.id())));
+        add("L4", "REJECTED", attempt(() -> h4.service.checkIn(pending.id())), lastMessage);
         ScenarioHarness h5 = harnessFactory.create("2026-03-10"); ScenarioHarnessFactory.NoticeCounts notices = h5.subscribe();
         Booking flow = h5.create(h5.guest(MembershipLevel.REGULAR, "0599000000"), h5.single, "2026-03-10", 1, false, false, false);
         h5.service.pay(flow.id()); h5.service.checkIn(flow.id()); h5.service.checkOut(flow.id());
         String checkoutResult = flow.status() + "; " + flow.room().status() + "; "
                 + (h5.service.tasks().isEmpty() ? "NO TASK" : "TASK")
-                + "; " + notices.audit() + " AUDIT EVENTS";
-        add("L5", "CHECKED_OUT; DIRTY; TASK; 4 AUDIT EVENTS", checkoutResult);
+                + "; " + notices.emails() + " EMAILS; " + notices.sms() + " SMS; "
+                + notices.housekeeping() + " HOUSEKEEPING; " + notices.audit() + " AUDIT EVENTS";
+        add("L5", "CHECKED_OUT; DIRTY; TASK; 4 EMAILS; 4 SMS; 1 HOUSEKEEPING; 4 AUDIT EVENTS", checkoutResult);
         h5.service.clean(flow.room().number());
         add("L6", "AVAILABLE; CLEAN", flow.room().status()+"; "+(h5.service.tasks().isEmpty()?"CLEAN":"TASK"));
         ScenarioHarness h7 = harnessFactory.create("2026-03-10"); ScenarioHarnessFactory.NoticeCounts noPhoneNotices = h7.subscribe();
@@ -112,7 +115,7 @@ public final class AcceptanceScenarios {
         String noticeResult = noPhoneNotices.emails() + " EMAIL; "
                 + noPhoneNotices.sms() + " SMS";
         add("L7", "2 EMAIL; 0 SMS", noticeResult);
-        add("L8", "REJECTED", attempt(() -> new Email("ahmad.mail.com")));
+        add("L8", "REJECTED", attempt(() -> new Email("ahmad.mail.com")), lastMessage);
         ScenarioHarness h9 = harnessFactory.create("2026-03-01");
         add("L9", "REJECTED", attempt(() -> h9.create(h9.guest(MembershipLevel.REGULAR), h9.single,
                 "2020-01-01", 1, false, false, false)));
@@ -138,7 +141,7 @@ public final class AcceptanceScenarios {
                 "2026-03-10", 3, false, false, false);
         h3.service.pay(paid.id());
         h3.service.cancel(paid.id());
-        add("U3", "REFUSED", attempt(h3.service::undo).equals("REJECTED") ? "REFUSED" : "UNDONE");
+        add("U3", "REFUSED", attempt(h3.service::undo).equals("REJECTED") ? "REFUSED" : "UNDONE", lastMessage);
         ScenarioHarness h4 = harnessFactory.create("2026-03-10");
         Booking checkedOut=h4.create(h4.guest(MembershipLevel.REGULAR),h4.single,"2026-03-10",1,false,false,false);
         h4.service.pay(checkedOut.id());h4.service.checkIn(checkedOut.id());h4.service.checkOut(checkedOut.id());
@@ -166,16 +169,14 @@ public final class AcceptanceScenarios {
         ScenarioHarness h6 = harnessFactory.create("2026-03-01");
         Booking pendingOne = h6.create(h6.guest(MembershipLevel.REGULAR), h6.single,
                 "2026-03-10", 2, false, false, false);
-        Booking pendingTwo = h6.create(h6.guest(MembershipLevel.REGULAR), h6.single,
-                "2026-03-10", 2, false, false, false);
         long pendingOccupancy = h6.service.report(java.time.YearMonth.of(2026, 3)).bookedRoomNights();
-        String firstPayment = h6.service.pay(pendingOne.id()).isSuccessful() ? "APPROVED" : "DECLINED";
-        String secondPayment = attempt(() -> h6.service.pay(pendingTwo.id()));
+        String overlappingPending = attempt(() -> h6.create(h6.guest(MembershipLevel.REGULAR), h6.single,
+                "2026-03-11", 2, false, false, false));
+        String payment = h6.service.pay(pendingOne.id()).isSuccessful() ? "APPROVED" : "DECLINED";
         long confirmedOccupancy = h6.service.report(java.time.YearMonth.of(2026, 3)).bookedRoomNights();
-        add("U6", "0; APPROVED; REJECTED; CONFIRMED; PENDING; 2",
-                pendingOccupancy + "; " + firstPayment + "; " + secondPayment + "; "
-                        + pendingOne.status().name() + "; " + pendingTwo.status().name() + "; "
-                        + confirmedOccupancy);
+        add("U6", "0; REJECTED; APPROVED; CONFIRMED; 2",
+                pendingOccupancy + "; " + overlappingPending + "; " + payment + "; "
+                        + pendingOne.status().name() + "; " + confirmedOccupancy);
 
         ScenarioHarness h7 = harnessFactory.create("2026-03-10");
         Booking cancelled = h7.create(h7.guest(MembershipLevel.REGULAR), h7.single,
@@ -192,7 +193,14 @@ public final class AcceptanceScenarios {
         add("U7", "REJECTED; CANCELLED", cancellationUndo + "; " + cancelled.status().name());
     }
 
-    private void add(String id, String expected, String actual) { results.add(new String[]{id,expected,actual}); }
-    private String attempt(Runnable r) { try { r.run(); return "ACCEPTED"; } catch (RuntimeException e) { return "REJECTED"; } }
+    private void add(String id, String expected, String actual) { add(id, expected, actual, ""); }
+    private void add(String id, String expected, String actual, String message) {
+        results.add(new String[]{id, expected, actual, message == null ? "" : message});
+    }
+    private String attempt(Runnable r) {
+        lastMessage = "";
+        try { r.run(); return "ACCEPTED"; }
+        catch (RuntimeException e) { lastMessage = e.getMessage(); return "REJECTED"; }
+    }
 
 }

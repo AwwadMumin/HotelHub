@@ -12,6 +12,10 @@ import hotelhub.pricing.PricingPolicy;
 import hotelhub.pricing.StandardPricingPolicy;
 import hotelhub.pricing.StandardVatPolicy;
 import hotelhub.refund.StandardRefundPolicy;
+import hotelhub.refund.GoldRefundPolicy;
+import hotelhub.refund.MembershipRefundPolicy;
+import hotelhub.refund.RefundPolicy;
+import hotelhub.model.MembershipLevel;
 import hotelhub.repository.InMemoryBookingRepository;
 import hotelhub.repository.InMemoryRoomRepository;
 import hotelhub.room.factory.RoomLoader;
@@ -30,7 +34,8 @@ import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 
 /** Composition factory for fresh acceptance-scenario application fixtures. */
 public final class ScenarioHarnessFactory {
@@ -75,16 +80,23 @@ public final class ScenarioHarnessFactory {
         SimpleBookingEventPublisher publisher = new SimpleBookingEventPublisher();
         BookingAvailability availability = new BookingAvailability(bookings);
         PricingPolicy pricing = new StandardPricingPolicy();
+        RefundPolicy refunds = new MembershipRefundPolicy(new StandardRefundPolicy(),
+                Map.of(MembershipLevel.GOLD, new GoldRefundPolicy()));
         BookingService bookingService = new BookingService(rooms, bookings, payments, housekeeping, history,
-                pricing, new StandardRefundPolicy(), new StandardVatPolicy(), clock, publisher, availability);
+                pricing, refunds, new StandardVatPolicy(), clock, publisher, availability);
         ReportService reports = new ReportService(rooms, bookings);
         HotelService service = new HotelService(bookingService, payments, housekeeping, reports);
         return new ScenarioHarness(rooms, bookings, single, dbl, suite, publisher, service, clock);
     }
 
-    public record NoticeCounts(AtomicInteger emailCount, AtomicInteger smsCount, AtomicInteger auditCount) {
-        public int emails() { return emailCount.get(); }
-        public int sms() { return smsCount.get(); }
-        public int audit() { return auditCount.get(); }
+    /** Counts the messages that the real listeners sent during a scenario. */
+    public record NoticeCounts(ByteArrayOutputStream sent) {
+        public int emails() { return count("[Email]"); }
+        public int sms() { return count("[SMS]"); }
+        public int housekeeping() { return count("[Housekeeping]"); }
+        public int audit() { return count("[Audit]"); }
+        private int count(String prefix) {
+            return (int) sent.toString(StandardCharsets.UTF_8).lines().filter(line -> line.startsWith(prefix)).count();
+        }
     }
 }

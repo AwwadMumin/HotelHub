@@ -9,7 +9,7 @@ public final class GlobalPayAdapter implements PaymentGateway {
             return PaymentResult.success(new PaymentReceipt("GLOBALPAY",
                     gateway.charge(token, amount.amount(), PaymentConstants.CURRENCY_ISO_CODE, reference)));
         } catch (GlobalPayGateway.GlobalPayException exception) {
-            return PaymentResult.declined(exception.getMessage());
+            return PaymentResult.declined("GlobalPay declined the payment (" + exception.getMessage() + ")");
         }
     }
     @Override public PaymentResult refund(PaymentReceipt receipt,Money amount) {
@@ -17,7 +17,7 @@ public final class GlobalPayAdapter implements PaymentGateway {
             gateway.refund(token, receipt.transactionId(), amount.amount());
             return PaymentResult.success(receipt);
         } catch (GlobalPayGateway.GlobalPayException exception) {
-            return PaymentResult.declined(exception.getMessage());
+            return PaymentResult.declined("GlobalPay rejected the refund (" + exception.getMessage() + ")");
         }
     }
 }

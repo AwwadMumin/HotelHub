@@ -6,7 +6,7 @@ public final class PendingState extends AbstractBookingState {
     @Override public BookingState pay(Booking booking) { return States.CONFIRMED; }
     @Override public void ensureCanPay(Booking booking) { }
     @Override public BookingState cancel(Booking booking) { return States.CANCELLED; }
-    @Override public boolean blocksRoomDates() { return false; }
+    @Override public boolean blocksRoomDates() { return true; }
     @Override public boolean canUndoCreation() { return true; }
     @Override public boolean countsTowardOccupancy() { return false; }
 }
