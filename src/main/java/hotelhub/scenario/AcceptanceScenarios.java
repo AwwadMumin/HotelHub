@@ -87,8 +87,8 @@ public final class AcceptanceScenarios {
     }
 
     private void lifecycle() {
-        ScenarioHarness h1 = harnessFactory.create("2026-03-01"); Booking existing = h1.create(h1.guest(MembershipLevel.REGULAR), h1.dbl, "2026-03-10", 3, false, false, false);
-        h1.service.pay(existing.id());
+        ScenarioHarness h1 = harnessFactory.create("2026-03-01");
+        h1.create(h1.guest(MembershipLevel.REGULAR), h1.dbl, "2026-03-10", 3, false, false, false);
         String overlap = attempt(() -> h1.create(h1.guest(MembershipLevel.REGULAR), h1.dbl, "2026-03-12", 2, false, false, false));
         add("L1", "REJECTED", overlap);
         String adjacent = attempt(() -> h1.create(h1.guest(MembershipLevel.REGULAR), h1.dbl, "2026-03-13", 2, false, false, false));
@@ -166,16 +166,14 @@ public final class AcceptanceScenarios {
         ScenarioHarness h6 = harnessFactory.create("2026-03-01");
         Booking pendingOne = h6.create(h6.guest(MembershipLevel.REGULAR), h6.single,
                 "2026-03-10", 2, false, false, false);
-        Booking pendingTwo = h6.create(h6.guest(MembershipLevel.REGULAR), h6.single,
-                "2026-03-10", 2, false, false, false);
         long pendingOccupancy = h6.service.report(java.time.YearMonth.of(2026, 3)).bookedRoomNights();
-        String firstPayment = h6.service.pay(pendingOne.id()).isSuccessful() ? "APPROVED" : "DECLINED";
-        String secondPayment = attempt(() -> h6.service.pay(pendingTwo.id()));
+        String overlappingPending = attempt(() -> h6.create(h6.guest(MembershipLevel.REGULAR), h6.single,
+                "2026-03-11", 2, false, false, false));
+        String payment = h6.service.pay(pendingOne.id()).isSuccessful() ? "APPROVED" : "DECLINED";
         long confirmedOccupancy = h6.service.report(java.time.YearMonth.of(2026, 3)).bookedRoomNights();
-        add("U6", "0; APPROVED; REJECTED; CONFIRMED; PENDING; 2",
-                pendingOccupancy + "; " + firstPayment + "; " + secondPayment + "; "
-                        + pendingOne.status().name() + "; " + pendingTwo.status().name() + "; "
-                        + confirmedOccupancy);
+        add("U6", "0; REJECTED; APPROVED; CONFIRMED; 2",
+                pendingOccupancy + "; " + overlappingPending + "; " + payment + "; "
+                        + pendingOne.status().name() + "; " + confirmedOccupancy);
 
         ScenarioHarness h7 = harnessFactory.create("2026-03-10");
         Booking cancelled = h7.create(h7.guest(MembershipLevel.REGULAR), h7.single,
