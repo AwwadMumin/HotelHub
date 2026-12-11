@@ -2,6 +2,7 @@ package hotelhub.model;
 
 import java.util.Objects;
 import java.util.Optional;
+import hotelhub.exception.InvalidGuestException;
 
 public final class Guest {
     private final String name;
@@ -12,7 +13,7 @@ public final class Guest {
     /** @param phone may be null or blank when the guest has none */
     public Guest(String name, Email email, String phone, MembershipLevel level) {
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Guest name is required");
+            throw new InvalidGuestException("Guest name is required");
         }
         this.name = name;
         this.email = Objects.requireNonNull(email, "email");
