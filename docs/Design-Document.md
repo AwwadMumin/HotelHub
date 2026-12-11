@@ -171,5 +171,14 @@ The rebuild stores `Booking` objects through a `BookingRepository`; `Money` wrap
 
 ## 7. AI usage statement
 
-The team used a generative AI assistant to clarify requirements and design patterns, identify and debug implementation issues, suggest and refine code changes, and help prepare UML and report text. AI-assisted changes were compiled and checked against the project tests and acceptance scenarios. The team remains responsible for reviewing the final work, understanding the design, and explaining or modifying the code during the project discussion.
+We used an AI assistant (Claude) as a tool during the project. The work split, the choice of each design pattern and the order of the work were our decisions, and each of us worked on our own patterns on feature branches.
+
+We used the assistant to:
+
+- explain a pattern or a requirement when we were unsure how it applied to HotelHub;
+- debug problems and suggest code changes, which we reviewed before keeping them;
+- review the finished code against the project description. This review found issues such as pending bookings not reserving their dates and a no-show undo that could double-book a room. The fixes were made in pull requests #8 and #9, and we reviewed and merged them;
+- keep the UML diagrams and this document consistent with the code, and improve the wording of the report.
+
+Every change was compiled and checked against the unit tests and the acceptance scenarios before it was merged. We can explain every class in the system and modify any part of it.
 
