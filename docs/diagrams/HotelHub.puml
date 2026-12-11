@@ -28,8 +28,9 @@ package "Application" {
   +open(): void
 }
  class AdjustableClock {
-  -current: Instant
-  +setDate(date: LocalDate): void
+  -currentInstant: AtomicReference<Instant>
+  -zone: ZoneId
+  +setToday(date: LocalDate): void
   +instant(): Instant
 }
 }
@@ -98,7 +99,7 @@ package "report" {
   +remove(id): void
 }
  class InMemoryBookingRepository {
-  -bookings: Map
+  -items: Map<String, Booking>
   +save(booking): void
   +find(id): Optional<Booking>
 }
@@ -108,7 +109,7 @@ package "report" {
   +save(room): void
 }
  class InMemoryRoomRepository {
-  -rooms: Map
+  -items: Map<String, Room>
   +find(number): Optional<Room>
   +findAll(): List<Room>
 }
@@ -304,6 +305,7 @@ package "Commands and events" {
   -booking: Booking
   -events: BookingEventPublisher
   -clock: Clock
+  -availability: BookingAvailability
   +execute(): void
   +undo(): void
  }
@@ -325,7 +327,8 @@ package "Commands and events" {
   -booking: Booking
   -refundPolicy: RefundPolicy
   -payments: PaymentService
-  -refundTotals: Map<String, Money>
+  -availability: BookingAvailability
+  -lastRefund: Money
   +execute(): void
   +undo(): void
   +refundAmount(): Money
@@ -391,8 +394,8 @@ ReportService ..> MonthlyReport : creates
 Guest "1" -- "0..*" Booking : books
 Booking "0..*" --> "1" BookingState : current state
 Booking "0..*" --> "1" Room
-Booking "0..*" --> "1" DateRange
-Booking "1" --> "0..1" PaymentReceipt
+Booking "1" *-- "1" DateRange : stay
+Booking "1" *-- "0..1" PaymentReceipt : receipt
 BookingState <|.. AbstractBookingState
 AbstractBookingState <|-- PendingState
 AbstractBookingState <|-- ConfirmedState
@@ -432,6 +435,6 @@ BookingEventListener <|.. ConsoleSmsListener
 BookingEventListener <|.. ConsoleHousekeepingListener
 BookingEventListener <|.. ConsoleAuditListener
 SimpleBookingEventPublisher o--> "0..*" BookingEventListener : notifies
-HousekeepingService o--> "0..*" HousekeepingTask
+HousekeepingService "1" *-- "0..*" HousekeepingTask : owns
 @enduml
 
