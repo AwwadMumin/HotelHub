@@ -104,7 +104,7 @@ public final class BookingService {
     }
 
     public void markNoShow(String id) {
-        history.execute(new MarkNoShowCommand(booking(id), events, clock));
+        history.execute(new MarkNoShowCommand(booking(id), events, clock, availability));
     }
 
     public List<Booking> allBookings() { return bookings.findAll(); }
