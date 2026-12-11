@@ -12,4 +12,9 @@ public record Email(String value) {
             throw new InvalidEmailException(value);
         }
     }
+
+    @Override
+    public String toString() {
+        return value;
+    }
 }

@@ -34,6 +34,12 @@ class ValueObjectsTest {
         assertThrows(InvalidEmailException.class, () -> new Email("ahmad.mail.com"));
     }
 
+    @Test
+    void emailAndStayUseReadableDisplayValues() {
+        assertEquals("ahmad@mail.com", new Email("ahmad@mail.com").toString());
+        assertEquals("2027-03-10 to 2027-03-13", range(10, 13).toString());
+    }
+
     private static DateRange range(int from, int to) {
         return new DateRange(LocalDate.of(2027, 3, from), LocalDate.of(2027, 3, to));
     }

@@ -1,0 +1,121 @@
+@startuml HotelHub_Details
+title HotelHub - implementation classes omitted from the overview
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+package "Room factory" {
+ interface RoomFactory <<Creator>> {
+  +create(number: String, status: RoomStatus): Room
+ }
+ class RoomFactoryRegistry <<ConcreteCreator>> {
+  -factories: Map<String, RoomFactory>
+  +create(type: String, number: String, status: RoomStatus): Room
+ }
+ class SingleRoomFactory <<ConcreteCreator>> {
+  +create(number: String, status: RoomStatus): Room
+ }
+ class DoubleRoomFactory <<ConcreteCreator>> {
+  +create(number: String, status: RoomStatus): Room
+ }
+ class SuiteRoomFactory <<ConcreteCreator>> {
+  +create(number: String, status: RoomStatus): Room
+ }
+ class RoomLoader <<Client>> {
+  -factory: RoomFactoryRegistry
+  +load(path: Path): List<Room>
+ }
+ RoomFactoryRegistry --> "1..*" RoomFactory : selects
+ SingleRoomFactory ..|> RoomFactory
+ DoubleRoomFactory ..|> RoomFactory
+ SuiteRoomFactory ..|> RoomFactory
+ RoomLoader --> "1" RoomFactoryRegistry : association (field)
+}
+
+package "Payment adapters" {
+ interface PaymentGateway <<Target>> {
+  +charge(amount: Money, reference: String): PaymentResult
+  +refund(original: PaymentReceipt, amount: Money): PaymentResult
+ }
+ interface PaymentProviderSelector {
+  +setProvider(provider: String): void
+ }
+ class PaymentService <<Client>> {
+  -gateway: PaymentGateway
+  -providerSelector: PaymentProviderSelector
+  +pay(booking: Booking): PaymentResult
+  +refund(receipt: PaymentReceipt, amount: Money): PaymentResult
+ }
+ class PayFastAdapter <<Adapter>> {
+  -client: PayFastClient
+  -key: String
+  +charge(amount: Money, reference: String): PaymentResult
+  +refund(original: PaymentReceipt, amount: Money): PaymentResult
+ }
+ class GlobalPayAdapter <<Adapter>> {
+  -gateway: GlobalPayGateway
+  -token: String
+  +charge(amount: Money, reference: String): PaymentResult
+  +refund(original: PaymentReceipt, amount: Money): PaymentResult
+ }
+ class SwitchablePaymentGateway {
+  -providers: Map<String, PaymentGateway>
+  -activeProvider: String
+  +setProvider(provider: String): void
+  +charge(amount: Money, reference: String): PaymentResult
+  +refund(original: PaymentReceipt, amount: Money): PaymentResult
+ }
+ class PayFastClient <<Adaptee>>
+ class GlobalPayGateway <<Adaptee>>
+ PayFastAdapter ..|> PaymentGateway
+ GlobalPayAdapter ..|> PaymentGateway
+ SwitchablePaymentGateway ..|> PaymentGateway
+ SwitchablePaymentGateway ..|> PaymentProviderSelector
+ SwitchablePaymentGateway --> "1..*" PaymentGateway : routes to
+ PayFastAdapter --> "1" PayFastClient : association (field)
+ GlobalPayAdapter --> "1" GlobalPayGateway : association (field)
+ PaymentService --> PaymentGateway
+ PaymentService --> PaymentProviderSelector
+}
+
+package "Acceptance scenario helpers" {
+ class AcceptanceScenarios {
+  -results: List<String[]>
+  -harnessFactory: ScenarioHarnessFactory
+  +run(out: PrintStream): void
+ }
+ class ScenarioHarnessFactory {
+  -roomRepositories: Supplier<InMemoryRoomRepository>
+  -bookingRepositories: Supplier<InMemoryBookingRepository>
+  -roomLoader: RoomLoader
+  -realGateways: Map<String, PaymentGateway>
+  -simulatedGateways: Map<String, PaymentGateway>
+  +create(today: String): ScenarioHarness
+ }
+ class ScenarioHarness {
+  ~rooms: InMemoryRoomRepository
+  ~bookings: InMemoryBookingRepository
+  ~service: HotelService
+  ~clock: Clock
+  ~create(...): Booking
+  ~price(...): String
+  ~subscribe(): NoticeCounts
+ }
+ class ScenarioFakeGateway <<Test Double>> {
+  -provider: String
+  -limit: BigDecimal
+  +charge(amount: Money, reference: String): PaymentResult
+  +refund(receipt: PaymentReceipt, amount: Money): PaymentResult
+ }
+ class "ScenarioHarnessFactory.NoticeCounts" as NoticeCounts <<record>> {
+  +emails(): int
+  +sms(): int
+  +audit(): int
+ }
+ AcceptanceScenarios --> ScenarioHarnessFactory
+ ScenarioHarnessFactory ..> ScenarioHarness : creates fixtures
+ ScenarioHarnessFactory ..> ScenarioFakeGateway : uses simulated provider
+ ScenarioHarnessFactory ..> NoticeCounts : defines
+ ScenarioFakeGateway ..|> PaymentGateway
+}
+@enduml

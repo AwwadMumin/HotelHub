@@ -1,0 +1,20 @@
+@startuml HotelHub_Observer
+title Observer - booking notifications
+left to right direction
+skinparam classAttributeIconSize 0
+class BookingService <<PublisherClient>>
+interface BookingEventPublisher <<Subject>>
+class SimpleBookingEventPublisher <<ConcreteSubject>>
+interface BookingEventListener <<Observer>>
+class ConsoleEmailListener <<EmailListener>>
+class ConsoleSmsListener <<SMSListener>>
+class ConsoleHousekeepingListener <<HousekeepingListener>>
+class ConsoleAuditListener <<AuditListener>>
+BookingService --> BookingEventPublisher : publishes event
+SimpleBookingEventPublisher ..|> BookingEventPublisher
+SimpleBookingEventPublisher o--> "*" BookingEventListener : notifies
+ConsoleEmailListener ..|> BookingEventListener
+ConsoleSmsListener ..|> BookingEventListener
+ConsoleHousekeepingListener ..|> BookingEventListener
+ConsoleAuditListener ..|> BookingEventListener
+@enduml

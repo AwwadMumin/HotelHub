@@ -3,6 +3,7 @@ package hotelhub.model;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
+import hotelhub.exception.InvalidStayException;
 
 /** A stay as the half-open interval [checkIn, checkOut). */
 public record DateRange(LocalDate checkIn, LocalDate checkOut) {
@@ -10,7 +11,7 @@ public record DateRange(LocalDate checkIn, LocalDate checkOut) {
         Objects.requireNonNull(checkIn, "checkIn");
         Objects.requireNonNull(checkOut, "checkOut");
         if (!checkOut.isAfter(checkIn)) {
-            throw new IllegalArgumentException("Check-out must be after check-in");
+            throw new InvalidStayException("Check-out must be after check-in");
         }
     }
 
@@ -20,5 +21,10 @@ public record DateRange(LocalDate checkIn, LocalDate checkOut) {
 
     public boolean overlaps(DateRange other) {
         return checkIn.isBefore(other.checkOut) && other.checkIn.isBefore(checkOut);
+    }
+
+    @Override
+    public String toString() {
+        return checkIn + " to " + checkOut;
     }
 }

@@ -1,0 +1,29 @@
+@startuml HotelHub_Command
+title Command - undo and redo
+left to right direction
+skinparam classAttributeIconSize 0
+class BookingService <<Client>>
+class CommandHistory <<Invoker>>
+interface Command <<Command>>
+class CreateBookingCommand <<ConcreteCommand>>
+class CancelBookingCommand <<ConcreteCommand>>
+class CheckInCommand <<ConcreteCommand>>
+class CheckOutCommand <<ConcreteCommand>>
+class PayBookingCommand <<ConcreteCommand>>
+class MarkNoShowCommand <<ConcreteCommand>>
+class Booking <<Receiver>>
+BookingService --> CommandHistory : submits
+CommandHistory o--> "*" Command : executes
+CreateBookingCommand ..|> Command
+CancelBookingCommand ..|> Command
+CheckInCommand ..|> Command
+CheckOutCommand ..|> Command
+PayBookingCommand ..|> Command
+MarkNoShowCommand ..|> Command
+CreateBookingCommand --> Booking : changes
+CancelBookingCommand --> Booking : changes
+CheckInCommand --> Booking : changes
+CheckOutCommand --> Booking : changes
+PayBookingCommand --> Booking : confirms after charge
+MarkNoShowCommand --> Booking : marks no-show
+@enduml
