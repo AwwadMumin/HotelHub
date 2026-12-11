@@ -26,4 +26,5 @@ CheckInCommand --> Booking : changes
 CheckOutCommand --> Booking : changes
 PayBookingCommand --> Booking : confirms after charge
 MarkNoShowCommand --> Booking : marks no-show
+MarkNoShowCommand --> BookingAvailability : checks before undo
 @enduml

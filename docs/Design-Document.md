@@ -29,7 +29,9 @@ The rendered package and class overview is [HotelHub_Overview.png](diagrams/rend
 - **Participants:** `RoomLoader` delegates to `RoomFactoryRegistry`, which selects `SingleRoomFactory`, `DoubleRoomFactory`, or `SuiteRoomFactory`; each concrete factory creates its matching room product.
 - **Without it:** The loader would contain type-based construction branches and would need editing for every room type.
 - **Trade-off:** The type registry must be configured when adding a room type. This keeps parsing separate from concrete room classes.
-- **UML roles:** [Factory Method diagram](diagrams/rendered/HotelHub_Factory.png).
+- **UML roles:** the Factory Method diagram below maps our classes to the pattern roles.
+
+![HotelHub Factory Method diagram](diagrams/rendered/HotelHub_Factory.png)
 
 ### Builder - booking creation
 
@@ -37,7 +39,9 @@ The rendered package and class overview is [HotelHub_Overview.png](diagrams/rend
 - **Participants:** `BookingBuilder` builds `Booking` and validates that required values exist.
 - **Without it:** Call sites would need long constructors or partially initialized bookings.
 - **Trade-off:** The builder adds a small amount of code, but makes optional choices clear and keeps creation validation in one place.
-- **UML roles:** [Builder diagram](diagrams/rendered/HotelHub_Builder.png).
+- **UML roles:** the Builder diagram below maps our classes to the pattern roles.
+
+![HotelHub Builder diagram](diagrams/rendered/HotelHub_Builder.png)
 
 ### Strategy - pricing and refunds
 
@@ -45,7 +49,9 @@ The rendered package and class overview is [HotelHub_Overview.png](diagrams/rend
 - **Participants:** `PricingPolicy`, `StandardPricingPolicy`, `RamadanPricingPolicy`; `RefundPolicy`, `StandardRefundPolicy`, `GoldRefundPolicy`, `MembershipRefundPolicy`; `VatPolicy`, `StandardVatPolicy`. `MembershipRefundPolicy` picks the refund strategy configured for the guest's membership level (GOLD → `GoldRefundPolicy`) and falls back to `StandardRefundPolicy`, so no class checks the level with an `if`.
 - **Without it:** Seasonal, membership and Ramadan rules would be interwoven with booking and payment code.
 - **Trade-off:** Each policy is a separate class. A new policy needs a class and wiring, while existing booking totals remain stable.
-- **UML roles:** [Strategy diagram](diagrams/rendered/HotelHub_Strategy.png). VAT is a separate calculation after pricing strategy selection.
+- **UML roles:** the Strategy diagram below maps our classes to the pattern roles. VAT is a separate calculation after pricing strategy selection.
+
+![HotelHub Strategy diagram](diagrams/rendered/HotelHub_Strategy.png)
 
 ### Decorator - optional price extras
 
@@ -53,7 +59,9 @@ The rendered package and class overview is [HotelHub_Overview.png](diagrams/rend
 - **Participants:** `PriceCalculator`, `BasePriceCalculator`, `PriceDecorator`, `ExtraBed`, `OneTimeExtra`, `AirportPickup`, `LateCheckout`.
 - **Without it:** The calculator would grow conditionals for every possible combination of extras.
 - **Trade-off:** Decorators can be wrapped in different orders; each one must preserve the calculation contract. All listed extras are additive, so order does not change the subtotal. Airport pickup and late checkout both reuse `OneTimeExtra`.
-- **UML roles:** [Decorator diagram](diagrams/rendered/HotelHub_Decorator.png).
+- **UML roles:** the Decorator diagram below maps our classes to the pattern roles.
+
+![HotelHub Decorator diagram](diagrams/rendered/HotelHub_Decorator.png)
 
 ### Adapter - payment providers
 
@@ -61,7 +69,9 @@ The rendered package and class overview is [HotelHub_Overview.png](diagrams/rend
 - **Participants:** `PaymentService` (client), `PaymentGateway` (target), `PayFastAdapter` and `GlobalPayAdapter` (adapters), and provider SDK classes (adaptees).
 - **Without it:** Service code would know SDK-specific error codes, exceptions, units and call signatures.
 - **Trade-off:** Adapters must translate each SDK's behavior. The receipt retains the provider so refunds go through the original provider.
-- **UML roles:** [Adapter diagram](diagrams/rendered/HotelHub_Adapter.png).
+- **UML roles:** the Adapter diagram below maps our classes to the pattern roles.
+
+![HotelHub Adapter diagram](diagrams/rendered/HotelHub_Adapter.png)
 
 ### State - booking lifecycle
 
@@ -69,7 +79,9 @@ The rendered package and class overview is [HotelHub_Overview.png](diagrams/rend
 - **Participants:** `BookingState`, `States`, `PendingState`, `ConfirmedState`, `CheckedInState`, `CheckedOutState`, `CancelledState`, and `NoShowState`; `Booking` delegates lifecycle calls to its current state.
 - **Without it:** Transition rules would be scattered across service and UI conditionals.
 - **Trade-off:** State changes require updating state behavior. Each state has a separate source file; `States` only exposes shared state instances. `Booking` owns transition changes and accepts only valid forward and command-undo transitions.
-- **UML roles:** [State diagram](diagrams/rendered/HotelHub_State.png).
+- **UML roles:** the State diagram below maps our classes to the pattern roles.
+
+![HotelHub State diagram](diagrams/rendered/HotelHub_State.png)
 
 ### Observer - booking events
 
@@ -77,7 +89,9 @@ The rendered package and class overview is [HotelHub_Overview.png](diagrams/rend
 - **Participants:** `BookingEventPublisher`, `SimpleBookingEventPublisher`, `BookingEventListener`, `ConsoleEmailListener`, `ConsoleSmsListener`, `ConsoleHousekeepingListener`, `ConsoleAuditListener`, and `AuditLog`.
 - **Without it:** Booking lifecycle code would call each notification channel directly and become coupled to those channels.
 - **Trade-off:** The publisher catches failures per listener and continues delivery; the configured error handler reports listener failures without interrupting the booking operation. `ConsoleHousekeepingListener` informs housekeeping of each check-out, but `CheckOutCommand` creates the cleaning task itself through `HousekeepingService`. We kept that call direct because undoing a check-out must remove the same task, and a listener cannot tell an undo apart from a new event.
-- **UML roles:** [Observer diagram](diagrams/rendered/HotelHub_Observer.png).
+- **UML roles:** the Observer diagram below maps our classes to the pattern roles.
+
+![HotelHub Observer diagram](diagrams/rendered/HotelHub_Observer.png)
 
 ### Command - receptionist undo and redo
 
@@ -85,8 +99,10 @@ The rendered package and class overview is [HotelHub_Overview.png](diagrams/rend
 - **Participants:** `Command`, `CreateBookingCommand`, `PayBookingCommand`, `CheckInCommand`, `CheckOutCommand`, `CancelBookingCommand`, and `CommandHistory`.
 - **Without it:** Previous values and side effects would be difficult to restore consistently.
 - **Implementation:** `CommandHistory` executes each command before adding it to history. Concrete commands own forward and reverse behavior. Execution, undo, and redo each create a distinct audit entry; redo invokes the command's state-aware `execute` method.
-- **Trade-off:** Each reversible operation needs paired forward and reverse behavior. A cancellation with a paid refund cannot be undone because the payment provider cannot be rolled back safely.
-- **UML roles:** [Command diagram](diagrams/rendered/HotelHub_Command.png).
+- **Trade-off:** Each reversible operation needs paired forward and reverse behavior. A cancellation with a paid refund cannot be undone because the payment provider cannot be rolled back safely. Undoing a cancellation or a no-show first checks that the room is still free for those dates, so an undo never double-books a room.
+- **UML roles:** the Command diagram below maps our classes to the pattern roles.
+
+![HotelHub Command diagram](diagrams/rendered/HotelHub_Command.png)
 
 ## 4. Acceptance scenarios
 
