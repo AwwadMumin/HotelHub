@@ -92,7 +92,7 @@ public final class BookingService {
 
     public PaymentResult pay(String id) {
         Booking booking = booking(id);
-        PayBookingCommand command = new PayBookingCommand(booking, payments, events);
+        PayBookingCommand command = new PayBookingCommand(booking, payments, bookings, events);
         history.execute(command);
         return command.result();
     }

@@ -26,20 +26,19 @@ public final class CommandHistory {
     }
 
     public void undo() {
-        while (!undo.isEmpty()) {
-            Command command = undo.peek();
-            try {
-                command.undo();
-                undo.pop();
-                redo.push(command);
-                auditLog.record("UNDO " + command.name());
-                return;
-            } catch (UndoNotAvailableException exception) {
-                undo.pop();
-                auditLog.record("UNDO_SKIPPED " + command.name() + ": " + exception.getMessage());
-            }
+        if (undo.isEmpty()) throw new NothingToUndoException("No undoable command remains");
+
+        Command command = undo.peek();
+        try {
+            command.undo();
+            undo.pop();
+            redo.push(command);
+            auditLog.record("UNDO " + command.name());
+        } catch (UndoNotAvailableException exception) {
+            undo.pop();
+            auditLog.record("UNDO_SKIPPED " + command.name() + ": " + exception.getMessage());
+            throw exception;
         }
-        throw new NothingToUndoException("No undoable command remains");
     }
 
     public void redo() {

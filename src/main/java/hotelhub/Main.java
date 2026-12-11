@@ -4,13 +4,14 @@ import hotelhub.ui.MainMenu;
 import hotelhub.ui.Menu;
 import hotelhub.model.Money;
 import hotelhub.model.room.Room;
-import hotelhub.room.factory.DefaultRoomFactory;
+import hotelhub.room.factory.RoomFactoryRegistry;
 import hotelhub.room.factory.RoomLoader;
 import hotelhub.repository.InMemoryBookingRepository;
 import hotelhub.repository.InMemoryRoomRepository;
 import hotelhub.payment.PaymentGateway;
 import hotelhub.payment.PayFastAdapter;
 import hotelhub.payment.GlobalPayAdapter;
+import hotelhub.payment.SwitchablePaymentGateway;
 import hotelhub.pricing.PricingPolicy;
 import hotelhub.pricing.StandardPricingPolicy;
 import hotelhub.pricing.RamadanPricingPolicy;
@@ -44,7 +45,7 @@ public class Main {
     public static void main(String[] args) {
         AdjustableClock clock = new AdjustableClock(Instant.now(), ZoneId.systemDefault());
         InMemoryRoomRepository rooms = new InMemoryRoomRepository();
-        RoomLoader loader = new RoomLoader(new DefaultRoomFactory());
+        RoomLoader loader = new RoomLoader(new RoomFactoryRegistry());
         try {
             for (Room room : loader.load(Path.of("rooms.txt"))) rooms.save(room);
         } catch (Exception e) {
@@ -64,7 +65,8 @@ public class Main {
                 "STANDARD", new StandardPricingPolicy(),
                 "RAMADAN", new RamadanPricingPolicy());
         String initialProvider = System.getenv().getOrDefault("HOTELHUB_PAYMENT_PROVIDER", "PAYFAST");
-        PaymentService payments = new PaymentService(gateways, initialProvider);
+        SwitchablePaymentGateway activeGateway = new SwitchablePaymentGateway(gateways, initialProvider);
+        PaymentService payments = new PaymentService(activeGateway);
         HousekeepingService housekeeping = new HousekeepingService(rooms);
         CommandHistory history = new CommandHistory(new ConsoleAuditLog(System.out));
         BookingService bookingService = new BookingService(rooms, bookings, payments, housekeeping,
@@ -73,7 +75,8 @@ public class Main {
         ReportService reports = new ReportService(rooms, bookings, bookingService::refundAmount);
         HotelService service = new HotelService(bookingService, payments, housekeeping, reports);
         Scanner input = new Scanner(System.in);
-        List<Menu> menus = List.of(new HotelConsoleMenu(service, gateways, pricingPolicies, clock, input, System.out));
+        List<Menu> menus = List.of(new HotelConsoleMenu(service, activeGateway.availableProviders(),
+                pricingPolicies, clock, input, System.out));
         new MainMenu(menus, input, System.out).run();
     }
 }

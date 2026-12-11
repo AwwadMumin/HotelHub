@@ -9,7 +9,7 @@ import hotelhub.payment.*;
 import hotelhub.pricing.*;
 import hotelhub.refund.StandardRefundPolicy;
 import hotelhub.repository.*;
-import hotelhub.room.factory.DefaultRoomFactory;
+import hotelhub.room.factory.RoomFactoryRegistry;
 import hotelhub.room.factory.RoomLoader;
 import hotelhub.service.BookingService;
 import hotelhub.service.HousekeepingService;
@@ -83,6 +83,7 @@ public final class AcceptanceScenarios {
 
     private void lifecycle() {
         Harness h1 = new Harness("2026-03-01"); Booking existing = h1.create(h1.guest(MembershipLevel.REGULAR), h1.dbl, "2026-03-10", 3, false, false, false);
+        h1.service.pay(existing.id());
         String overlap = attempt(() -> h1.create(h1.guest(MembershipLevel.REGULAR), h1.dbl, "2026-03-12", 2, false, false, false));
         add("L1", "REJECTED", overlap);
         String adjacent = attempt(() -> h1.create(h1.guest(MembershipLevel.REGULAR), h1.dbl, "2026-03-13", 2, false, false, false));
@@ -137,8 +138,39 @@ public final class AcceptanceScenarios {
         Booking checkedOut=h4.create(h4.guest(MembershipLevel.REGULAR),h4.single,"2026-03-10",1,false,false,false);
         h4.service.pay(checkedOut.id());h4.service.checkIn(checkedOut.id());h4.service.checkOut(checkedOut.id());
         Booking newer=h4.create(h4.guest(MembershipLevel.REGULAR),h4.dbl,"2026-03-10",1,false,false,false);
-        h4.service.pay(newer.id());h4.service.undo();
-        add("U4", "CHECKED_IN", checkedOut.status().name());
+        h4.service.pay(newer.id());
+        String paymentUndo = attempt(h4.service::undo);
+        String creationUndo = attempt(h4.service::undo);
+        h4.service.undo();
+        add("U4", "REJECTED; REJECTED; CHECKED_IN",
+                paymentUndo + "; " + creationUndo + "; " + checkedOut.status().name());
+
+        Harness h5 = new Harness("2026-03-10");
+        Booking ahmad = h5.create(h5.guest(MembershipLevel.REGULAR), h5.single,
+                "2026-03-10", 2, false, false, false);
+        h5.service.pay(ahmad.id());
+        h5.service.checkIn(ahmad.id());
+        Booking sara = h5.create(h5.guest(MembershipLevel.REGULAR), h5.dbl,
+                "2026-03-12", 2, false, false, false);
+        h5.service.pay(sara.id());
+        h5.service.cancel(sara.id());
+        String refundUndo = attempt(h5.service::undo);
+        add("U5", "REJECTED; CHECKED_IN; OCCUPIED",
+                refundUndo + "; " + ahmad.status().name() + "; " + ahmad.room().status().name());
+
+        Harness h6 = new Harness("2026-03-01");
+        Booking pendingOne = h6.create(h6.guest(MembershipLevel.REGULAR), h6.single,
+                "2026-03-10", 2, false, false, false);
+        Booking pendingTwo = h6.create(h6.guest(MembershipLevel.REGULAR), h6.single,
+                "2026-03-10", 2, false, false, false);
+        long pendingOccupancy = h6.service.report(java.time.YearMonth.of(2026, 3)).bookedRoomNights();
+        String firstPayment = h6.service.pay(pendingOne.id()).isSuccessful() ? "APPROVED" : "DECLINED";
+        String secondPayment = attempt(() -> h6.service.pay(pendingTwo.id()));
+        long confirmedOccupancy = h6.service.report(java.time.YearMonth.of(2026, 3)).bookedRoomNights();
+        add("U6", "0; APPROVED; REJECTED; CONFIRMED; PENDING; 2",
+                pendingOccupancy + "; " + firstPayment + "; " + secondPayment + "; "
+                        + pendingOne.status().name() + "; " + pendingTwo.status().name() + "; "
+                        + confirmedOccupancy);
     }
 
     private void add(String id, String expected, String actual) { results.add(new String[]{id,expected,actual}); }
@@ -154,7 +186,7 @@ public final class AcceptanceScenarios {
         Harness(String today) { this(today, false); }
         Harness(String today, boolean useRealPaymentAdapters) {
             try {
-                for (Room room : new RoomLoader(new DefaultRoomFactory()).load(Path.of("rooms.txt"))) rooms.save(room);
+                for (Room room : new RoomLoader(new RoomFactoryRegistry()).load(Path.of("rooms.txt"))) rooms.save(room);
             } catch (IOException exception) {
                 throw new InvalidRoomConfigurationException(
                         "Acceptance scenarios need rooms.txt in the project root: " + exception.getMessage());
@@ -168,7 +200,8 @@ public final class AcceptanceScenarios {
                     : Map.of("PAYFAST", new FakeGateway("PAYFAST", new java.math.BigDecimal("5000")),
                             "GLOBALPAY", new FakeGateway("GLOBALPAY", new java.math.BigDecimal("3000")));
             clock = Clock.fixed(LocalDate.parse(today).atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
-            PaymentService payments = new PaymentService(gateways, "PAYFAST");
+            PaymentService payments = new PaymentService(
+                    new SwitchablePaymentGateway(gateways, "PAYFAST"));
             HousekeepingService housekeeping = new HousekeepingService(rooms);
             CommandHistory history = new CommandHistory(new InMemoryAuditLog());
             BookingService bookingService = new BookingService(rooms, bookings, payments, housekeeping, history,

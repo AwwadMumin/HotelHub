@@ -5,7 +5,6 @@ import hotelhub.model.DateRange;
 import hotelhub.model.Email;
 import hotelhub.model.Guest;
 import hotelhub.model.MembershipLevel;
-import hotelhub.payment.PaymentGateway;
 import hotelhub.pricing.PricingPolicy;
 import hotelhub.scenario.AcceptanceScenarios;
 import hotelhub.service.HotelService;
@@ -22,20 +21,21 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Scanner;
+import java.util.Set;
 
 public final class HotelConsoleMenu implements Menu {
     private final HotelService service;
-    private final Map<String, PaymentGateway> gateways;
+    private final Set<String> paymentProviders;
     private final Map<String, PricingPolicy> pricingPolicies;
     private final Scanner in;
     private final PrintStream out;
     private final AdjustableClock clock;
 
-    public HotelConsoleMenu(HotelService service, Map<String, PaymentGateway> gateways,
+    public HotelConsoleMenu(HotelService service, Set<String> paymentProviders,
                             Map<String, PricingPolicy> pricingPolicies, AdjustableClock clock,
                             Scanner input, PrintStream output) {
         this.service = Objects.requireNonNull(service);
-        this.gateways = Map.copyOf(gateways);
+        this.paymentProviders = Set.copyOf(paymentProviders);
         this.pricingPolicies = Map.copyOf(pricingPolicies);
         this.clock = Objects.requireNonNull(clock);
         this.in = Objects.requireNonNull(input);
@@ -129,7 +129,7 @@ public final class HotelConsoleMenu implements Menu {
         switch (read("> ")) {
             case "1" -> service.setPricing(pricingPolicies.get("STANDARD"));
             case "2" -> service.setPricing(pricingPolicies.get("RAMADAN"));
-            case "3" -> { out.println(gateways.keySet()); service.setProvider(read("Provider: ").toUpperCase(Locale.ROOT)); }
+            case "3" -> { out.println(paymentProviders); service.setProvider(read("Provider: ").toUpperCase(Locale.ROOT)); }
             case "4" -> exportMonthlyReport();
             case "5" -> setToday();
             default -> out.println("Invalid choice");

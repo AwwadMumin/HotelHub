@@ -14,8 +14,16 @@ class AcceptanceScenariosTest {
         new AcceptanceScenarios().run(new PrintStream(output, true, StandardCharsets.UTF_8));
         String report = output.toString(StandardCharsets.UTF_8);
 
-        assertTrue(report.contains("Acceptance scenarios: 26/26 passed"), report);
+        assertTrue(report.contains("Acceptance scenarios: 28/28 passed"), report);
         assertTrue(report.contains("L9 | expected: REJECTED | actual: REJECTED | PASS"), report);
-        assertTrue(report.contains("U4 | expected: CHECKED_IN | actual: CHECKED_IN | PASS"), report);
+        assertTrue(report.contains(
+                "U4 | expected: REJECTED; REJECTED; CHECKED_IN | actual: REJECTED; REJECTED; CHECKED_IN | PASS"),
+                report);
+        assertTrue(report.contains(
+                "U5 | expected: REJECTED; CHECKED_IN; OCCUPIED | actual: REJECTED; CHECKED_IN; OCCUPIED | PASS"),
+                report);
+        assertTrue(report.contains(
+                "U6 | expected: 0; APPROVED; REJECTED; CONFIRMED; PENDING; 2 | actual: 0; APPROVED; REJECTED; CONFIRMED; PENDING; 2 | PASS"),
+                report);
     }
 }

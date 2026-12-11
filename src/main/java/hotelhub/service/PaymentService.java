@@ -2,32 +2,29 @@ package hotelhub.service;
 
 import hotelhub.model.Booking;
 import hotelhub.model.Money;
-import hotelhub.payment.PaymentGateway;
 import hotelhub.payment.PaymentReceipt;
 import hotelhub.payment.PaymentResult;
-import hotelhub.exception.UnknownPaymentProviderException;
-import java.util.Map;
+import hotelhub.payment.SwitchablePaymentGateway;
 import java.util.Objects;
 
-/** Owns provider selection and payment/refund gateway calls. */
+/** Application service for payment operations through the configured gateway. */
 public final class PaymentService {
-    private final Map<String, PaymentGateway> gateways;
-    private String provider;
-    public PaymentService(Map<String, PaymentGateway> gateways, String initialProvider) {
-        this.gateways = Map.copyOf(gateways);
-        setProvider(Objects.requireNonNull(initialProvider));
+    private final SwitchablePaymentGateway gateway;
+
+    public PaymentService(SwitchablePaymentGateway gateway) {
+        this.gateway = Objects.requireNonNull(gateway);
     }
+
     public void setProvider(String provider) {
-        if (!gateways.containsKey(provider)) {
-            throw new UnknownPaymentProviderException("Unknown payment provider: " + provider);
-        }
-        this.provider = provider;
+        gateway.setProvider(provider);
     }
+
     public PaymentResult pay(Booking booking) {
         Objects.requireNonNull(booking);
-        return gateways.get(provider).charge(booking.total(), booking.id());
+        return gateway.charge(booking.total(), booking.id());
     }
+
     public PaymentResult refund(PaymentReceipt receipt, Money amount) {
-        return gateways.get(receipt.provider()).refund(receipt, amount);
+        return gateway.refund(Objects.requireNonNull(receipt), Objects.requireNonNull(amount));
     }
 }
