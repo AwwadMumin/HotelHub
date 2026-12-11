@@ -1,7 +1,7 @@
 package hotelhub.command;
 
-import hotelhub.exception.RefundNotUndoableException;
 import hotelhub.exception.RefundProcessingException;
+import hotelhub.exception.RefundNotUndoableException;
 import hotelhub.exception.RoomNotAvailableException;
 import hotelhub.exception.UndoNotAvailableException;
 import hotelhub.model.Booking;
@@ -56,9 +56,8 @@ public final class CancelBookingCommand implements Command {
                     throw new RefundProcessingException("Refund failed: " + result.message());
                 }
             }
-            booking.recordRefund(refund);
         }
-        booking.cancel();
+        booking.cancel(refund);
         lastRefund = refund;
         publish();
     }
@@ -73,7 +72,7 @@ public final class CancelBookingCommand implements Command {
             throw new UndoNotAvailableException(
                     "Cannot undo cancellation because the room was booked for those dates");
         }
-        booking.undoLastTransition();
+        booking.undoCancellation();
         publish();
     }
 

@@ -36,7 +36,7 @@ public final class MarkNoShowCommand implements Command {
 
     @Override
     public void undo() {
-        booking.undoLastTransition();
+        booking.undoNoShow();
         publish();
     }
 

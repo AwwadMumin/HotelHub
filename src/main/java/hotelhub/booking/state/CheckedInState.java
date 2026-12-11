@@ -5,5 +5,6 @@ public final class CheckedInState extends AbstractBookingState {
     @Override public BookingState checkOut(Booking booking) { return States.CHECKED_OUT; }
     @Override public boolean blocksRoomDates() { return true; }
     @Override public boolean countsTowardOccupancy() { return true; }
+    @Override public boolean canUndoCheckIn() { return true; }
     @Override public Money revenueContribution(Money total, Money refund) { return total.minus(refund); }
 }

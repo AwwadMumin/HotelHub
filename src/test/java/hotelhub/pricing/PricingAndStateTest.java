@@ -14,6 +14,7 @@ import hotelhub.model.Email;
 import hotelhub.model.Guest;
 import hotelhub.model.MembershipLevel;
 import hotelhub.model.Money;
+import hotelhub.payment.PaymentReceipt;
 import hotelhub.model.room.RoomStatus;
 import hotelhub.model.room.SingleRoom;
 import hotelhub.model.room.SuiteRoom;
@@ -87,8 +88,10 @@ class PricingAndStateTest {
                 Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
 
         booking.ensureCanPay();
-        booking.pay();
+        booking.confirmPayment(new PaymentReceipt("TEST", "state-test"));
 
+        assertEquals(BookingStatus.CONFIRMED, booking.status());
+        assertThrows(hotelhub.exception.UndoNotAvailableException.class, booking::undoCheckIn);
         assertEquals(BookingStatus.CONFIRMED, booking.status());
     }
 }

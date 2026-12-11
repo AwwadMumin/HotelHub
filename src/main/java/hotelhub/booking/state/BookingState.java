@@ -19,4 +19,8 @@ public interface BookingState {
     default boolean countsTowardOccupancy() { return false; }
     default boolean needsHousekeeping() { return false; }
     default Money revenueContribution(Money total, Money refund) { return Money.ZERO; }
+    default boolean canUndoCheckIn() { return false; }
+    default boolean canUndoCheckOut() { return false; }
+    default boolean canUndoCancellation() { return false; }
+    default boolean canUndoNoShow() { return false; }
 }

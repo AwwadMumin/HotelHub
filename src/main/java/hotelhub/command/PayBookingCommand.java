@@ -33,8 +33,7 @@ public final class PayBookingCommand implements Command {
         availability.ensureAvailable(booking.room(), booking.stay(), booking.id());
         result = payments.pay(booking);
         if (result.isSuccessful()) {
-            booking.recordPayment(result.receipt().orElseThrow());
-            booking.pay();
+            booking.confirmPayment(result.receipt().orElseThrow());
             events.publish(new BookingEvent(booking.id(), booking.status(), booking.guest(),
                     booking.room().number(), booking.needsHousekeeping()));
         }

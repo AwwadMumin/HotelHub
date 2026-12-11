@@ -29,7 +29,7 @@ public final class CheckOutCommand implements Command {
     }
 
     @Override public void undo() {
-        booking.undoLastTransition();
+        booking.undoCheckOut();
         booking.room().changeStatus(RoomStatus.OCCUPIED);
         housekeeping.removePendingTask(booking.room().number());
         publish();

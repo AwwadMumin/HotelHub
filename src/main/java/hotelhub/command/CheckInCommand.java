@@ -37,7 +37,7 @@ public final class CheckInCommand implements Command {
     }
 
     @Override public void undo() {
-        booking.undoLastTransition();
+        booking.undoCheckIn();
         booking.room().changeStatus(RoomStatus.AVAILABLE);
         publish();
     }

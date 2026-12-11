@@ -186,8 +186,7 @@ public final class AcceptanceScenarios {
                 .guest(h7.guest(MembershipLevel.REGULAR)).room(h7.single)
                 .stay(new DateRange(LocalDate.parse("2026-03-10"), LocalDate.parse("2026-03-11")))
                 .build(new StandardPricingPolicy());
-        overlapping.recordPayment(new PaymentReceipt("TEST", "external-test-booking"));
-        overlapping.pay();
+        overlapping.confirmPayment(new PaymentReceipt("TEST", "external-test-booking"));
         h7.bookings.save(overlapping);
         String cancellationUndo = attempt(h7.service::undo);
         add("U7", "REJECTED; CANCELLED", cancellationUndo + "; " + cancelled.status().name());

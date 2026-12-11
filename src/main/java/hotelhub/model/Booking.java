@@ -4,6 +4,7 @@ import hotelhub.booking.state.BookingState;
 import hotelhub.model.room.Room;
 import hotelhub.payment.PaymentReceipt;
 import hotelhub.exception.UndoNotAvailableException;
+import hotelhub.exception.RefundNotUndoableException;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -36,14 +37,53 @@ public class Booking {
         this.createdAt = Objects.requireNonNull(clock, "clock").instant();
     }
 
-    public void pay() { state.ensureCanPay(this); transitionTo(state.pay(this)); }
+    /** Confirms payment only alongside the provider receipt. */
+    public void confirmPayment(PaymentReceipt paymentReceipt) {
+        state.ensureCanPay(this);
+        BookingState next = state.pay(this);
+        this.receipt = Objects.requireNonNull(paymentReceipt, "paymentReceipt");
+        transitionTo(next);
+    }
     public void checkIn() { transitionTo(state.checkIn(this)); }
     public void checkOut() { transitionTo(state.checkOut(this)); }
-    public void cancel() { transitionTo(state.cancel(this)); }
+    public void cancel(Money refund) {
+        Objects.requireNonNull(refund, "refund");
+        if (refund.amount().signum() < 0 || refund.amount().compareTo(total.amount()) > 0) {
+            throw new IllegalArgumentException("Refund must be between zero and the booking total");
+        }
+        BookingState next = state.cancel(this);
+        this.refundAmount = refund;
+        transitionTo(next);
+    }
     public void markNoShow() { transitionTo(state.markNoShow(this)); }
 
-    /** Reverts the most recent lifecycle transition for an undoable command. */
-    public void undoLastTransition() {
+    /** Reverts a check-in only while the state pattern allows that specific undo. */
+    public void undoCheckIn() {
+        restorePreviousState(state.canUndoCheckIn(), "check-in");
+    }
+
+    /** Reverts a check-out only while the state pattern allows that specific undo. */
+    public void undoCheckOut() {
+        restorePreviousState(state.canUndoCheckOut(), "check-out");
+    }
+
+    /** Reverts a cancellation only when no money has been refunded. */
+    public void undoCancellation() {
+        if (refundAmount.amount().signum() > 0) {
+            throw new RefundNotUndoableException("A refunded cancellation cannot be undone");
+        }
+        restorePreviousState(state.canUndoCancellation(), "cancellation");
+    }
+
+    /** Reverts a no-show only while the state pattern allows that specific undo. */
+    public void undoNoShow() {
+        restorePreviousState(state.canUndoNoShow(), "no-show");
+    }
+
+    private void restorePreviousState(boolean allowedByCurrentState, String action) {
+        if (!allowedByCurrentState) {
+            throw new UndoNotAvailableException("Cannot undo " + action + " while booking is " + state.status());
+        }
         if (previousStates.isEmpty()) {
             throw new UndoNotAvailableException("There is no booking state transition to undo");
         }
@@ -54,14 +94,6 @@ public class Booking {
         Objects.requireNonNull(next, "next");
         previousStates.push(state);
         this.state = next;
-    }
-
-    public void recordPayment(PaymentReceipt paymentReceipt) {
-        this.receipt = Objects.requireNonNull(paymentReceipt, "paymentReceipt");
-    }
-
-    public void recordRefund(Money amount) {
-        this.refundAmount = Objects.requireNonNull(amount, "amount");
     }
 
     public String id() { return id; }
