@@ -1,0 +1,74 @@
+package hotelhub.pricing;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import hotelhub.booking.state.States;
+import hotelhub.booking.BookingBuilder;
+import hotelhub.exception.InvalidStateTransitionException;
+import hotelhub.model.Booking;
+import hotelhub.model.BookingStatus;
+import hotelhub.model.DateRange;
+import hotelhub.model.Email;
+import hotelhub.model.Guest;
+import hotelhub.model.MembershipLevel;
+import hotelhub.model.Money;
+import hotelhub.model.room.RoomStatus;
+import hotelhub.model.room.SingleRoom;
+import hotelhub.model.room.SuiteRoom;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.Clock;
+import java.time.ZoneOffset;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+
+class PricingAndStateTest {
+    @Test
+    void suitePricingMatchesSpecifiedP3Total() {
+        Guest guest = new Guest("Test Guest", new Email("guest@example.com"), null, MembershipLevel.GOLD);
+        Clock clock = Clock.fixed(Instant.parse("2026-06-01T00:00:00Z"), ZoneOffset.UTC);
+        Booking booking = new BookingBuilder(clock)
+                .guest(guest)
+                .room(new SuiteRoom("301", RoomStatus.AVAILABLE))
+                .stay(new DateRange(LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 9)))
+                .airportPickup(true)
+                .lateCheckout(true)
+                .build(new StandardPricingPolicy(), new StandardVatPolicy());
+
+        assertEquals(Money.of("1702.56"), booking.total());
+    }
+
+    @Test
+    void vatIsAppliedAsItsOwnPricingStep() {
+        Money result = new StandardVatPolicy().apply(Money.of("100.00"));
+        assertEquals(Money.of("116.00"), result);
+    }
+
+    @Test
+    void pendingBookingCannotCheckOutDirectly() {
+        Guest guest = new Guest("Test Guest", new Email("guest@example.com"), null, MembershipLevel.REGULAR);
+        Booking booking = new Booking("B-test", guest,
+                new SingleRoom("101", RoomStatus.AVAILABLE),
+                new DateRange(LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 11)),
+                Money.of("100.00"), States.PENDING, "",
+                Clock.fixed(Instant.parse("2026-03-01T00:00:00Z"), ZoneOffset.UTC));
+
+        assertThrows(InvalidStateTransitionException.class, booking::checkOut);
+    }
+
+    @Test
+    void pendingBookingCanStillBePaidAfterAnOldCreationTimestamp() {
+        Guest guest = new Guest("Test Guest", new Email("guest@example.com"), null, MembershipLevel.REGULAR);
+        Booking booking = new Booking("B-old", guest,
+                new SingleRoom("101", RoomStatus.AVAILABLE),
+                new DateRange(LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 11)),
+                Money.of("100.00"), States.PENDING, "",
+                Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
+
+        booking.ensureCanPay();
+        booking.pay();
+
+        assertEquals(BookingStatus.CONFIRMED, booking.status());
+    }
+}

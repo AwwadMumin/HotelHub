@@ -25,6 +25,7 @@ replay_pid*
 
 # Build and IDE
 target/
+work/
 .idea/
 *.iml
 .vscode/
