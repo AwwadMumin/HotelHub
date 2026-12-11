@@ -147,17 +147,13 @@ double total = Double.parseDouble(row.split(",")[4]);
 
 The rebuild stores `Booking` objects through a `BookingRepository`; `Money` wraps `BigDecimal`, and `Guest`, `Email` and `DateRange` carry validated domain data.
 
-## 6. Part D - change impact
-
-This section is completed after the change request is implemented. The version before the change is tagged `v1.0` and the version after it `v1.1`; the report then gives the `git diff --stat` between the two tags, the design decisions that made the change easy or hard, and what we would design differently.
-
-## 7. Team contribution
+## 6. Team contribution
 
 **Mu'min Awwad:** Maven project skeleton, the shared contracts and the main menu wiring; the value objects `Money`, `DateRange`, `Email` and `Guest`; the State pattern (booking lifecycle), the Builder (`BookingBuilder`), the repositories and `BookingService`, and the Command pattern with multi-level undo/redo and the receptionist menu (pull requests #2-#6). In review he made pending bookings reserve their dates, split the refund rules into separate strategies, made the acceptance runner use the real notification listeners and print rejection reasons, and brought the class diagrams in line with the code.
 
 **Nada Nour:** room types and the Factory Method loader; the pricing and refund strategies, the price decorators and VAT; the payment adapters and provider switching; the Observer listeners, housekeeping and the monthly report; the manager and housekeeping menus and the acceptance-scenario runner. She integrated both members' work into one application (pull request #7), reworking the State, Builder and Command code to fit the shared services, and wrote the design document and the UML diagrams.
 
-## 8. AI usage statement
+## 7. AI usage statement
 
 The team used a generative AI assistant to clarify requirements and design patterns, identify and debug implementation issues, suggest and refine code changes, and help prepare UML and report text. AI-assisted changes were compiled and checked against the project tests and acceptance scenarios. The team remains responsible for reviewing the final work, understanding the design, and explaining or modifying the code during the project discussion.
 
