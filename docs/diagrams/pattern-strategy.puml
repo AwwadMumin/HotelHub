@@ -1,0 +1,16 @@
+@startuml HotelHub_Strategy
+title Strategy - pricing and refund policies
+left to right direction
+skinparam classAttributeIconSize 0
+class BookingService <<Context>>
+interface PricingPolicy <<Strategy>>
+class StandardPricingPolicy <<ConcreteStrategy>>
+class RamadanPricingPolicy <<ConcreteStrategy>>
+interface RefundPolicy <<Strategy>>
+class StandardRefundPolicy <<ConcreteStrategy>>
+BookingService --> PricingPolicy : uses
+BookingService --> RefundPolicy : uses
+StandardPricingPolicy ..|> PricingPolicy
+RamadanPricingPolicy ..|> PricingPolicy
+StandardRefundPolicy ..|> RefundPolicy
+@enduml

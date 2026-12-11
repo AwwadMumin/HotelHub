@@ -1,0 +1,213 @@
+﻿@startuml HotelHub_Support
+title HotelHub - supporting domain and implementation classes
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+package "Pricing decorators" {
+ interface PriceCalculator {
+  +calculate(): Money
+}
+ class BasePriceCalculator {
+  -room: Room
+  -nights: int
+  +calculate(): Money
+}
+ abstract class PriceDecorator {
+  #base: PriceCalculator
+  +calculate(): Money
+}
+ class ExtraBed {
+  -nights: int
+  +calculate(): Money
+}
+ class OneTimeExtra {
+  -amount: Money
+  +calculate(): Money
+}
+ class AirportPickup
+ class LateCheckout
+ PriceDecorator <|-- ExtraBed
+ PriceDecorator <|-- OneTimeExtra
+ OneTimeExtra <|-- AirportPickup
+ OneTimeExtra <|-- LateCheckout
+ BasePriceCalculator ..|> PriceCalculator
+ PriceDecorator ..|> PriceCalculator
+}
+package "Policy data and enums" {
+ class PricingContext {
+  +checkIn: LocalDate
+  +nights: int
+  +level: MembershipLevel
+}
+ class PricingRates {
+  +VAT_RATE: BigDecimal
+  +SUMMER_SURCHARGE: BigDecimal
+  +LONG_STAY_DISCOUNT: BigDecimal
+}
+ class RoomRates {
+  {static} +SINGLE_PER_NIGHT: Money
+  {static} +DOUBLE_PER_NIGHT: Money
+  {static} +SUITE_PER_NIGHT: Money
+  {static} +SUITE_BUTLER_SERVICE: Money
+  {static} +SUITE_WELCOME_BASKET: Money
+}
+ class RefundRates {
+  +refundFor(...): Money
+}
+ class PaymentResult {
+  +successful: boolean
+  +receipt(): Optional<PaymentReceipt>
+  +declined(reason): PaymentResult
+}
+ class PaymentConstants {
+  {static} +CURRENCY_ISO_CODE: String
+}
+ class Email {
+  +value: String
+}
+ enum MembershipLevel {
+  REGULAR
+  SILVER
+  GOLD
+  +priceFactor(): BigDecimal
+}
+ enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  NO_SHOW
+}
+ enum RoomStatus {
+  AVAILABLE
+  OCCUPIED
+  DIRTY
+  MAINTENANCE
+}
+ enum TaskStatus {
+  PENDING
+  COMPLETED
+}
+ class States {
+  {static} +PENDING: BookingState
+  +CONFIRMED: BookingState
+  +CHECKED_IN: BookingState
+  +CHECKED_OUT: BookingState
+  +CANCELLED: BookingState
+  +NO_SHOW: BookingState
+}
+}
+package "Event and housekeeping data" {
+ class BookingEvent {
+  +bookingId: String
+  +status: BookingStatus
+  +guest: Guest
+  +roomNumber: String
+  +needsHousekeeping: boolean
+}
+ class HousekeepingTask {
+  -roomNumber: String
+  -status: TaskStatus
+  +complete(): void
+}
+ class SimpleBookingEventPublisher {
+  -listeners: List<BookingEventListener>
+  +subscribe(listener): void
+  +publish(event): void
+}
+ class InMemoryAuditLog {
+  -entries: List<String>
+  +record(entry): void
+  +entries(): List<String>
+}
+ interface AuditLog {
+  +record(entry): void
+}
+ class ConsoleEmailListener {
+  -out: PrintStream
+  +onEvent(event): void
+}
+ class ConsoleSmsListener {
+  -out: PrintStream
+  +onEvent(event): void
+}
+ class ConsoleHousekeepingListener {
+  -out: PrintStream
+  +onEvent(event): void
+}
+ class ConsoleAuditListener {
+  -out: PrintStream
+  +onEvent(event): void
+}
+ interface BookingEventListener {
+  +onEvent(event): void
+}
+ SimpleBookingEventPublisher o--> "0..*" BookingEventListener
+ BookingEventListener <|.. ConsoleEmailListener
+ BookingEventListener <|.. ConsoleSmsListener
+ BookingEventListener <|.. ConsoleHousekeepingListener
+ BookingEventListener <|.. ConsoleAuditListener
+ AuditLog <|.. InMemoryAuditLog
+}
+package "Domain exceptions" {
+ class RuntimeException
+ class IllegalStateException
+ class IllegalArgumentException
+ class InvalidStateTransitionException
+ class InvalidRoomStateTransitionException
+ class InvalidEmailException
+ class BookingNotFoundException
+ class CheckInDateException
+ class NoShowDateException
+ class PastCheckInDateException
+ class RoomNotAvailableException
+ class RoomNotFoundException
+ class RoomNotReadyException
+ class HousekeepingTaskNotFoundException
+ class PaymentDeclinedException
+ class RefundProcessingException
+ class UndoNotAvailableException
+ class BookingCannotBeRemovedException
+ class RefundNotUndoableException
+ class NothingToUndoException
+ class NothingToRedoException
+ class IncompleteBookingException
+ class InvalidStayException
+ class InvalidGuestException
+ class InvalidRoomConfigurationException
+ class UnknownRoomTypeException
+ class UnknownPaymentProviderException
+ class InvalidUserInputException
+ class PaymentCommandNotExecutedException
+ RuntimeException <|-- InvalidStateTransitionException
+ RuntimeException <|-- InvalidRoomStateTransitionException
+ RuntimeException <|-- InvalidEmailException
+ RuntimeException <|-- BookingNotFoundException
+ RuntimeException <|-- CheckInDateException
+ RuntimeException <|-- NoShowDateException
+ RuntimeException <|-- PastCheckInDateException
+ RuntimeException <|-- RoomNotAvailableException
+ RuntimeException <|-- RoomNotFoundException
+ RuntimeException <|-- RoomNotReadyException
+ RuntimeException <|-- HousekeepingTaskNotFoundException
+ RuntimeException <|-- PaymentDeclinedException
+ RuntimeException <|-- RefundProcessingException
+ RuntimeException <|-- UndoNotAvailableException
+ UndoNotAvailableException <|-- BookingCannotBeRemovedException
+ UndoNotAvailableException <|-- RefundNotUndoableException
+ RuntimeException <|-- NothingToUndoException
+ RuntimeException <|-- NothingToRedoException
+ RuntimeException <|-- IllegalStateException
+ RuntimeException <|-- IllegalArgumentException
+ IllegalStateException <|-- IncompleteBookingException
+ IllegalStateException <|-- PaymentCommandNotExecutedException
+ IllegalArgumentException <|-- InvalidStayException
+ IllegalArgumentException <|-- InvalidGuestException
+ IllegalArgumentException <|-- InvalidRoomConfigurationException
+ IllegalArgumentException <|-- UnknownRoomTypeException
+ IllegalArgumentException <|-- UnknownPaymentProviderException
+ IllegalArgumentException <|-- InvalidUserInputException
+}
+@enduml

@@ -1,0 +1,36 @@
+@startuml HotelHub_Factory
+title Factory Method - room creation
+left to right direction
+skinparam classAttributeIconSize 0
+
+class RoomLoader <<Client>> {
+  -factory: RoomFactoryRegistry
+  +load(path: Path): List<Room>
+}
+class RoomFactoryRegistry <<Factory Registry>> {
+  -factories: Map<String, RoomFactory>
+  +create(type: String, number: String, status: RoomStatus): Room
+}
+interface RoomFactory <<Creator>> {
+  +create(number: String, status: RoomStatus): Room
+}
+class SingleRoomFactory <<ConcreteCreator>>
+class DoubleRoomFactory <<ConcreteCreator>>
+class SuiteRoomFactory <<ConcreteCreator>>
+abstract class Room <<Product>>
+class SingleRoom <<ConcreteProduct>>
+class DoubleRoom <<ConcreteProduct>>
+class SuiteRoom <<ConcreteProduct>>
+
+RoomLoader --> RoomFactoryRegistry : parses and delegates
+RoomFactoryRegistry --> "1..*" RoomFactory : selects by type
+SingleRoomFactory ..|> RoomFactory
+DoubleRoomFactory ..|> RoomFactory
+SuiteRoomFactory ..|> RoomFactory
+SingleRoomFactory ..> SingleRoom : creates
+DoubleRoomFactory ..> DoubleRoom : creates
+SuiteRoomFactory ..> SuiteRoom : creates
+SingleRoom --|> Room
+DoubleRoom --|> Room
+SuiteRoom --|> Room
+@enduml

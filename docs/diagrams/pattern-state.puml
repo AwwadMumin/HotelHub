@@ -1,0 +1,27 @@
+@startuml HotelHub_State
+title State - booking lifecycle
+left to right direction
+skinparam classAttributeIconSize 0
+class Booking <<Context>>
+interface BookingState <<State>>
+abstract class AbstractBookingState
+class PendingState <<ConcreteState>>
+class ConfirmedState <<ConcreteState>>
+class CheckedInState <<ConcreteState>>
+class CheckedOutState <<ConcreteState>>
+class CancelledState <<ConcreteState>>
+class NoShowState <<ConcreteState>>
+Booking --> BookingState : delegates to
+AbstractBookingState ..|> BookingState
+PendingState --|> AbstractBookingState
+ConfirmedState --|> AbstractBookingState
+CheckedInState --|> AbstractBookingState
+CheckedOutState --|> AbstractBookingState
+CancelledState --|> AbstractBookingState
+NoShowState --|> AbstractBookingState
+PendingState ..> ConfirmedState : pay
+ConfirmedState ..> CheckedInState : check-in
+CheckedInState ..> CheckedOutState : check-out
+ConfirmedState ..> CancelledState : cancel
+ConfirmedState ..> NoShowState : no-show
+@enduml

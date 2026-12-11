@@ -1,0 +1,32 @@
+﻿@startuml HotelHub_Adapter
+title Adapter - payment providers
+left to right direction
+skinparam classAttributeIconSize 0
+class PaymentService <<Client>> {
+  -gateway: SwitchablePaymentGateway
+  +pay(booking): PaymentResult
+  +refund(receipt, amount): PaymentResult
+}
+interface PaymentGateway <<Target>>
+class SwitchablePaymentGateway <<Target>> {
+  -providers: Map<String, PaymentGateway>
+  -activeProvider: String
+  +setProvider(provider): void
+  +charge(amount, reference): PaymentResult
+  +refund(receipt, amount): PaymentResult
+}
+class PayFastAdapter <<Adapter>>
+class GlobalPayAdapter <<Adapter>>
+class PayFastClient <<Adaptee>>
+class GlobalPayGateway <<Adaptee>>
+PaymentService --> SwitchablePaymentGateway : charges/refunds
+SwitchablePaymentGateway ..|> PaymentGateway
+SwitchablePaymentGateway --> "1..*" PaymentGateway : delegates to
+PayFastAdapter ..|> PaymentGateway
+GlobalPayAdapter ..|> PaymentGateway
+PayFastAdapter --> PayFastClient : translates
+GlobalPayAdapter --> GlobalPayGateway : translates
+@enduml
+
+
+

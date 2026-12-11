@@ -1,0 +1,19 @@
+@startuml HotelHub_Decorator
+title Decorator - optional price extras
+left to right direction
+skinparam classAttributeIconSize 0
+interface PriceCalculator <<Component>>
+class BasePriceCalculator <<ConcreteComponent>>
+abstract class PriceDecorator <<Decorator>>
+class ExtraBed <<ConcreteDecorator>>
+class AirportPickup <<ConcreteDecorator>>
+class LateCheckout <<ConcreteDecorator>>
+class OneTimeExtra <<ReusableDecorator>>
+BasePriceCalculator ..|> PriceCalculator
+PriceDecorator ..|> PriceCalculator
+PriceDecorator o--> PriceCalculator : wraps
+ExtraBed --|> PriceDecorator
+OneTimeExtra --|> PriceDecorator
+AirportPickup --|> OneTimeExtra
+LateCheckout --|> OneTimeExtra
+@enduml

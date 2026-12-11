@@ -1,0 +1,14 @@
+@startuml HotelHub_Builder
+title Builder - booking creation
+left to right direction
+skinparam classAttributeIconSize 0
+class BookingService <<Client>>
+class BookingBuilder <<Builder>>
+class Booking <<Product>>
+interface PricingPolicy
+interface VatPolicy
+BookingService --> BookingBuilder : configures
+BookingBuilder ..> Booking : builds
+BookingBuilder ..> PricingPolicy : prices
+BookingBuilder --> VatPolicy : applies
+@enduml

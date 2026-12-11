@@ -1,0 +1,416 @@
+﻿@startuml HotelHub_Overview
+title HotelHub - class and package overview
+left to right direction
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+package "Application" {
+ class Main <<composition root>> {
+  +main(args: String[]): void
+}
+ class MainMenu {
+  -menus: List<Menu>
+  -in: Scanner
+  -out: PrintStream
+  +run(): void
+}
+ class HotelConsoleMenu {
+  -service: HotelService
+  -clock: AdjustableClock
+  -pricingPolicies: Map
+  -paymentProviders: Set<String>
+  -in: Scanner
+  -out: PrintStream
+  +open(): void
+}
+ interface Menu {
+  +open(): void
+}
+ class AdjustableClock {
+  -current: Instant
+  +setDate(date: LocalDate): void
+  +instant(): Instant
+}
+}
+package "Services and persistence" {
+ class HotelService {
+  -bookings: BookingService
+  -payments: PaymentService
+  -housekeeping: HousekeepingService
+  -reports: ReportService
+  +create(...): Booking
+  +pay(id): PaymentResult
+  +report(month): MonthlyReport
+}
+ class BookingService <<Client>> {
+  -rooms: RoomRepository
+  -bookings: BookingRepository
+  -history: CommandHistory
+  -pricing: PricingPolicy
+  -refunds: RefundPolicy
+  +create(...): Booking
+  +pay(id): PaymentResult
+  +cancel(id): Money
+  +checkIn(id): void
+  +checkOut(id): void
+  +markNoShow(id): void
+  +undo(): void
+  +redo(): void
+}
+ class PaymentService {
+  -gateway: PaymentGateway
+  -providerSelector: PaymentProviderSelector
+  +setProvider(provider): void
+  +pay(booking): PaymentResult
+  +refund(receipt, amount): PaymentResult
+}
+ class HousekeepingService {
+  -rooms: RoomRepository
+  -tasks: List<HousekeepingTask>
+  +addTask(roomNumber): void
+  +removePendingTask(roomNumber): void
+  +clean(roomNumber): void
+  +tasks(): List<HousekeepingTask>
+}
+ class ReportService {
+  -rooms: RoomRepository
+  -bookings: BookingRepository
+  +report(month): MonthlyReport
+}
+package "report" {
+ class MonthlyReport {
+  +month: YearMonth
+  +bookedRoomNights: long
+  +occupancyRate: double
+  +revenue: Money
+}
+}
+ interface BookingRepository {
+  +save(booking): void
+  +find(id): Optional<Booking>
+  +findAll(): List<Booking>
+  +remove(id): void
+}
+ class InMemoryBookingRepository {
+  -bookings: Map
+  +save(booking): void
+  +find(id): Optional<Booking>
+}
+ interface RoomRepository {
+  +find(number): Optional<Room>
+  +findAll(): List<Room>
+  +save(room): void
+}
+ class InMemoryRoomRepository {
+  -rooms: Map
+  +find(number): Optional<Room>
+  +findAll(): List<Room>
+}
+}
+package "Booking domain" {
+ class BookingBuilder <<Builder>> {
+  -guest: Guest
+  -room: Room
+  -stay: DateRange
+  -vatPolicy: VatPolicy
+  -clock: Clock
+  +guest(value): BookingBuilder
+  +room(value): BookingBuilder
+  +stay(value): BookingBuilder
+  +build(policy): Booking
+}
+ class Booking {
+  -id: String
+  -guest: Guest
+  -room: Room
+  -stay: DateRange
+  -total: Money
+  -state: BookingState
+  -receipt: PaymentReceipt
+  -previousStates: Deque<BookingState>
+  -specialRequests: String
+  -createdAt: Instant
+  +confirmPayment(receipt): void
+  +amountPaid(): Money
+  +checkIn(): void
+  +checkOut(): void
+  +cancel(refund): void
+  +markNoShow(): void
+  +undoCheckIn(): void
+  +undoCheckOut(): void
+  +undoCancellation(): void
+  +undoNoShow(): void
+  +blocksRoomDates(): boolean
+  +countsTowardOccupancy(): boolean
+}
+ interface BookingState <<State>> {
+  +pay(booking): BookingState
+  +checkIn(booking): BookingState
+  +checkOut(booking): BookingState
+  +cancel(booking): BookingState
+  +status(): BookingStatus
+  +canUndoCheckIn(): boolean
+  +canUndoCheckOut(): boolean
+  +canUndoCancellation(): boolean
+  +canUndoNoShow(): boolean
+}
+ abstract class AbstractBookingState {
+  -status: BookingStatus
+  +status(): BookingStatus
+  #invalid(action): void
+}
+ class PendingState {
+  +pay(booking): BookingState
+  +cancel(booking): BookingState
+  +ensureCanPay(booking): void
+  +blocksRoomDates(): boolean
+  +canUndoCreation(): boolean
+}
+ class ConfirmedState {
+  +checkIn(booking): BookingState
+  +cancel(booking): BookingState
+  +markNoShow(booking): BookingState
+  +cancellationNeedsRefund(): boolean
+  +countsTowardOccupancy(): boolean
+  +revenueContribution(total, refund): Money
+}
+ class CheckedInState {
+  +checkOut(booking): BookingState
+  +blocksRoomDates(): boolean
+  +countsTowardOccupancy(): boolean
+  +revenueContribution(total, refund): Money
+}
+ class CheckedOutState {
+  +blocksRoomDates(): boolean
+  +needsHousekeeping(): boolean
+  +countsTowardOccupancy(): boolean
+  +revenueContribution(total, refund): Money
+}
+ class CancelledState {
+  +revenueContribution(total, refund): Money
+}
+ class NoShowState {
+}
+ abstract class Room {
+  -number: String
+  -status: RoomStatus
+  +charges(nights): Money
+  +changeStatus(status): void
+}
+ class SingleRoom {
+  +charges(nights): Money
+}
+ class DoubleRoom {
+  +charges(nights): Money
+}
+ class SuiteRoom {
+  +charges(nights): Money
+}
+ class Guest {
+  -name: String
+  -email: Email
+  -phone: String
+  -level: MembershipLevel
+}
+ class DateRange {
+  +checkIn: LocalDate
+  +checkOut: LocalDate
+  +nights(): int
+  +overlaps(other): boolean
+}
+ class Money {
+  +amount: BigDecimal
+  +plus(other): Money
+  +times(factor): Money
+  +round(): Money
+}
+ class PaymentReceipt {
+  -provider: String
+  -transactionId: String
+}
+ class HousekeepingTask {
+  -roomNumber: String
+  -status: TaskStatus
+  +complete(): void
+}
+}
+package "Policies and payment" {
+ interface PricingPolicy <<Strategy>> {
+  +apply(subtotal, context): Money
+}
+ class StandardPricingPolicy {
+  +apply(subtotal, context): Money
+}
+ class RamadanPricingPolicy {
+  +apply(subtotal, context): Money
+}
+ interface VatPolicy {
+  +apply(taxableAmount): Money
+}
+ class StandardVatPolicy {
+  +apply(taxableAmount): Money
+}
+ interface RefundPolicy <<Strategy>> {
+  +refundFor(paid, checkIn, today, level): Money
+}
+ class StandardRefundPolicy {
+  +refundFor(paid, checkIn, today, level): Money
+}
+ interface PaymentGateway <<Target>> {
+  +charge(amount, reference): PaymentResult
+  +refund(receipt, amount): PaymentResult
+}
+ class PayFastAdapter <<Adapter>>
+ class GlobalPayAdapter <<Adapter>>
+ class PayFastClient <<Adaptee>>
+ class GlobalPayGateway <<Adaptee>>
+}
+package "Commands and events" {
+ interface Command <<Command>> {
+  +name(): String
+  +execute(): void
+  +undo(): void
+}
+ class CreateBookingCommand {
+  -booking: Booking
+  -bookings: BookingRepository
+  -events: BookingEventPublisher
+  +execute(): void
+  +undo(): void
+}
+ class PayBookingCommand {
+  -booking: Booking
+  -payments: PaymentService
+  -events: BookingEventPublisher
+  +execute(): void
+  +undo(): void
+  +result(): PaymentResult
+}
+ class MarkNoShowCommand {
+  -booking: Booking
+  -events: BookingEventPublisher
+  -clock: Clock
+  +execute(): void
+  +undo(): void
+ }
+ class CheckInCommand {
+  -booking: Booking
+  -events: BookingEventPublisher
+  -clock: Clock
+  +execute(): void
+  +undo(): void
+}
+ class CheckOutCommand {
+  -booking: Booking
+  -housekeeping: HousekeepingService
+  -events: BookingEventPublisher
+  +execute(): void
+  +undo(): void
+}
+ class CancelBookingCommand {
+  -booking: Booking
+  -refundPolicy: RefundPolicy
+  -payments: PaymentService
+  -refundTotals: Map<String, Money>
+  +execute(): void
+  +undo(): void
+  +refundAmount(): Money
+}
+ class CommandHistory <<Invoker>> {
+  -undo: Deque
+  -redo: Deque
+  -auditLog: AuditLog
+  +execute(command): void
+  +undo(): void
+  +redo(): void
+}
+ interface AuditLog {
+  +record(action): void
+}
+ class ConsoleAuditLog
+ class InMemoryAuditLog {
+  -entries: List<String>
+  +record(entry): void
+  +entries(): List<String>
+ }
+ interface BookingEventPublisher <<Subject>> {
+  +subscribe(listener): void
+  +publish(event): void
+}
+ class SimpleBookingEventPublisher
+ interface BookingEventListener <<Observer>> {
+  +onEvent(event): void
+}
+ class ConsoleEmailListener
+ class ConsoleSmsListener
+ class ConsoleHousekeepingListener
+ class ConsoleAuditListener
+}
+
+Main ..> HotelService : configures
+Main ..> BookingService : injects
+Main ..> CommandHistory : injects
+Main ..> ReportService : injects
+Main ..> PayFastAdapter
+Main ..> GlobalPayAdapter
+MainMenu --> Menu
+HotelConsoleMenu --> HotelService : invokes
+HotelConsoleMenu --> AdjustableClock : sets demo date
+HotelService --> BookingService : delegates booking use cases
+HotelService --> PaymentService
+HotelService --> HousekeepingService
+HotelService --> ReportService
+BookingService --> BookingRepository
+BookingService --> RoomRepository
+BookingService --> CommandHistory : injected
+BookingService ..> BookingBuilder : creates
+BookingService ..> MarkNoShowCommand : creates
+BookingBuilder ..> PricingPolicy
+BookingBuilder ..> VatPolicy
+BookingBuilder ..> Booking : creates
+ReportService ..> MonthlyReport : creates
+Guest "1" -- "0..*" Booking : books
+Booking "0..*" --> "1" BookingState : current state
+Booking "0..*" --> "1" Room
+Booking "0..*" --> "1" DateRange
+Booking "1" --> "0..1" PaymentReceipt
+BookingState <|.. AbstractBookingState
+AbstractBookingState <|-- PendingState
+AbstractBookingState <|-- ConfirmedState
+AbstractBookingState <|-- CheckedInState
+AbstractBookingState <|-- CheckedOutState
+AbstractBookingState <|-- CancelledState
+AbstractBookingState <|-- NoShowState
+Room <|-- SingleRoom
+Room <|-- DoubleRoom
+Room <|-- SuiteRoom
+InMemoryBookingRepository ..|> BookingRepository
+InMemoryRoomRepository ..|> RoomRepository
+StandardPricingPolicy ..|> PricingPolicy
+RamadanPricingPolicy ..|> PricingPolicy
+StandardVatPolicy ..|> VatPolicy
+StandardRefundPolicy ..|> RefundPolicy
+PayFastAdapter ..|> PaymentGateway
+GlobalPayAdapter ..|> PaymentGateway
+PayFastAdapter --> PayFastClient : holds client
+GlobalPayAdapter --> GlobalPayGateway : holds client
+Command <|.. CreateBookingCommand
+Command <|.. PayBookingCommand
+Command <|.. MarkNoShowCommand
+Command <|.. CheckInCommand
+Command <|.. CheckOutCommand
+Command <|.. CancelBookingCommand
+CommandHistory o--> "0..*" Command : runs
+CommandHistory --> AuditLog : records
+ConsoleAuditLog ..|> AuditLog
+InMemoryAuditLog ..|> AuditLog
+BookingEventPublisher <|.. SimpleBookingEventPublisher
+BookingEventListener <|.. ConsoleEmailListener
+BookingEventListener <|.. ConsoleSmsListener
+BookingEventListener <|.. ConsoleHousekeepingListener
+BookingEventListener <|.. ConsoleAuditListener
+SimpleBookingEventPublisher o--> "0..*" BookingEventListener : notifies
+HousekeepingService o--> "0..*" HousekeepingTask
+@enduml
+
