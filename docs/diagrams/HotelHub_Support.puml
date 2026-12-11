@@ -86,7 +86,7 @@ package "Policy data and enums" {
   DIRTY
   MAINTENANCE
 }
- enum TaskStatus {
+ enum "HousekeepingTask.Status" as TaskStatus {
   PENDING
   COMPLETED
 }
@@ -105,11 +105,11 @@ package "Event and housekeeping data" {
   +status: BookingStatus
   +guest: Guest
   +roomNumber: String
-  +needsHousekeeping: boolean
+  +housekeepingRequired: boolean
 }
  class HousekeepingTask {
   -roomNumber: String
-  -status: TaskStatus
+  -status: HousekeepingTask.Status
   +complete(): void
 }
  class SimpleBookingEventPublisher {

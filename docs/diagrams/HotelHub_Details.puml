@@ -81,6 +81,7 @@ package "Payment adapters" {
 package "Acceptance scenario helpers" {
  class AcceptanceScenarios {
   -results: List<String[]>
+  -lastMessage: String
   -harnessFactory: ScenarioHarnessFactory
   +run(out: PrintStream): void
  }
@@ -108,14 +109,20 @@ package "Acceptance scenario helpers" {
   +refund(receipt: PaymentReceipt, amount: Money): PaymentResult
  }
  class "ScenarioHarnessFactory.NoticeCounts" as NoticeCounts <<record>> {
+  +sent: ByteArrayOutputStream
   +emails(): int
   +sms(): int
+  +housekeeping(): int
   +audit(): int
  }
  AcceptanceScenarios --> ScenarioHarnessFactory
  ScenarioHarnessFactory ..> ScenarioHarness : creates fixtures
  ScenarioHarnessFactory ..> ScenarioFakeGateway : uses simulated provider
  ScenarioHarnessFactory ..> NoticeCounts : defines
+ ScenarioHarness ..> ConsoleEmailListener : subscribes
+ ScenarioHarness ..> ConsoleSmsListener : subscribes
+ ScenarioHarness ..> ConsoleHousekeepingListener : subscribes
+ ScenarioHarness ..> ConsoleAuditListener : subscribes
  ScenarioFakeGateway ..|> PaymentGateway
 }
 @enduml
