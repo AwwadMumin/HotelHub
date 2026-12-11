@@ -23,7 +23,6 @@ import java.io.IOException;
 import java.time.*;
 import java.nio.file.Path;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /** Repeatable, in-process execution of Appendix A using the application services. */
 public final class AcceptanceScenarios {
@@ -103,8 +102,9 @@ public final class AcceptanceScenarios {
         h5.service.pay(flow.id()); h5.service.checkIn(flow.id()); h5.service.checkOut(flow.id());
         String checkoutResult = flow.status() + "; " + flow.room().status() + "; "
                 + (h5.service.tasks().isEmpty() ? "NO TASK" : "TASK")
-                + "; " + notices.audit() + " AUDIT EVENTS";
-        add("L5", "CHECKED_OUT; DIRTY; TASK; 4 AUDIT EVENTS", checkoutResult);
+                + "; " + notices.emails() + " EMAILS; " + notices.sms() + " SMS; "
+                + notices.housekeeping() + " HOUSEKEEPING; " + notices.audit() + " AUDIT EVENTS";
+        add("L5", "CHECKED_OUT; DIRTY; TASK; 4 EMAILS; 4 SMS; 1 HOUSEKEEPING; 4 AUDIT EVENTS", checkoutResult);
         h5.service.clean(flow.room().number());
         add("L6", "AVAILABLE; CLEAN", flow.room().status()+"; "+(h5.service.tasks().isEmpty()?"CLEAN":"TASK"));
         ScenarioHarness h7 = harnessFactory.create("2026-03-10"); ScenarioHarnessFactory.NoticeCounts noPhoneNotices = h7.subscribe();

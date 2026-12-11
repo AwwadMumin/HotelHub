@@ -14,7 +14,13 @@ import hotelhub.pricing.StandardVatPolicy;
 import hotelhub.model.Money;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import hotelhub.notification.ConsoleAuditListener;
+import hotelhub.notification.ConsoleEmailListener;
+import hotelhub.notification.ConsoleHousekeepingListener;
+import hotelhub.notification.ConsoleSmsListener;
 import hotelhub.repository.InMemoryBookingRepository;
 import hotelhub.repository.InMemoryRoomRepository;
 
@@ -65,15 +71,14 @@ public final class ScenarioHarness {
         return booking.total().toString();
     }
 
+    /** Subscribes the real notification listeners and captures what they send. */
     ScenarioHarnessFactory.NoticeCounts subscribe() {
-        AtomicInteger emails = new AtomicInteger();
-        AtomicInteger sms = new AtomicInteger();
-        AtomicInteger audit = new AtomicInteger();
-        publisher.subscribe(event -> {
-            emails.incrementAndGet();
-            audit.incrementAndGet();
-            if (event.guest().phone().isPresent()) sms.incrementAndGet();
-        });
-        return new ScenarioHarnessFactory.NoticeCounts(emails, sms, audit);
+        ByteArrayOutputStream sent = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(sent, true, StandardCharsets.UTF_8);
+        publisher.subscribe(new ConsoleEmailListener(out));
+        publisher.subscribe(new ConsoleSmsListener(out));
+        publisher.subscribe(new ConsoleHousekeepingListener(out));
+        publisher.subscribe(new ConsoleAuditListener(out));
+        return new ScenarioHarnessFactory.NoticeCounts(sent);
     }
 }
