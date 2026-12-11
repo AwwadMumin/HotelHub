@@ -111,6 +111,8 @@ public class Booking {
     public boolean needsHousekeeping() { return state.needsHousekeeping(); }
     public Money revenueContribution(Money refund) { return state.revenueContribution(total, refund); }
     public Optional<PaymentReceipt> receipt() { return Optional.ofNullable(receipt); }
+    /** Gross amount successfully collected; refunds are tracked separately. */
+    public Money amountPaid() { return receipt == null ? Money.ZERO : total; }
     public Money refundAmount() { return refundAmount; }
     public String specialRequests() { return specialRequests; }
     public Instant createdAt() { return createdAt; }

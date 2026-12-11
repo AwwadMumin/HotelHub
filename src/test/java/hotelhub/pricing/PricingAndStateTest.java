@@ -87,10 +87,12 @@ class PricingAndStateTest {
                 Money.of("100.00"), States.PENDING, "",
                 Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
 
+        assertEquals(Money.ZERO, booking.amountPaid());
         booking.ensureCanPay();
         booking.confirmPayment(new PaymentReceipt("TEST", "state-test"));
 
         assertEquals(BookingStatus.CONFIRMED, booking.status());
+        assertEquals(Money.of("100.00"), booking.amountPaid());
         assertThrows(hotelhub.exception.UndoNotAvailableException.class, booking::undoCheckIn);
         assertEquals(BookingStatus.CONFIRMED, booking.status());
     }
