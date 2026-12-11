@@ -2,16 +2,14 @@
 
 **Course:** Advanced Software Engineering  
 **Language:** Java 17  
-**Purpose:** Console hotel booking system with room inventory, pricing, payments, housekeeping, reports and reversible receptionist commands.
+**Purpose:** Console hotel booking system with room inventory, pricing, payments, housekeeping, reports and reversible receptionist commands.  
 **Team:** Nada Nour and Mu'min Awwad
-
-> This document describes the implementation in the project. Team contributions are summarized from the team's account. As of 11 December 2026, the team reports that no instructor-issued functional change request has been announced; Part D is recorded transparently below pending instructor confirmation.
 
 ## 1. Architecture
 
 `hotelhub.Main` is the composition root. It loads `rooms.txt`, creates in-memory repositories, adapts the payment SDKs, registers separate notification listeners and an audit log, and injects dependencies into the services and console menu. The manager menu can adjust the injected clock for date-sensitive demonstrations. The model and service code use Java types and interfaces rather than a framework.
 
-Bookings keep their quoted total at creation time, so changing the active pricing strategy affects only new bookings. An unpaid PENDING booking is provisional: it does not reserve dates or count toward occupancy. Availability is checked again before payment, so overlapping provisional bookings cannot both become CONFIRMED. Confirmed bookings count toward occupancy. Monthly revenue is attributed to the month of check-in; occupancy nights are prorated across the months they overlap. A stay is a half-open date interval: check-in is included and check-out is excluded. The repository layer is in-memory and can be replaced behind the same interfaces. Each booking state decides its valid transitions; arbitrary state jumps are unavailable.
+Bookings keep their quoted total at creation time, so changing the active pricing strategy affects only new bookings. A PENDING booking reserves its dates from the moment it is created, so no room can be double-booked; cancelling it releases the dates. Only CONFIRMED, CHECKED_IN and CHECKED_OUT bookings count toward occupancy. Monthly revenue is attributed to the month of check-in; occupancy nights are prorated across the months they overlap. A stay is a half-open date interval: check-in is included and check-out is excluded. The repository layer is in-memory and can be replaced behind the same interfaces. Each booking state decides its valid transitions; arbitrary state jumps are unavailable.
 
 ## 2. UML class diagram
 
@@ -44,7 +42,7 @@ The rendered package and class overview is [HotelHub_Overview.png](diagrams/rend
 ### Strategy - pricing and refunds
 
 - **Problem:** Prices and refund amounts vary by active policy and should be replaceable at runtime.
-- **Participants:** `PricingPolicy`, `StandardPricingPolicy`, `RamadanPricingPolicy`; `RefundPolicy`, `StandardRefundPolicy`; `VatPolicy`, `StandardVatPolicy`.
+- **Participants:** `PricingPolicy`, `StandardPricingPolicy`, `RamadanPricingPolicy`; `RefundPolicy`, `StandardRefundPolicy`, `GoldRefundPolicy`, `MembershipRefundPolicy`; `VatPolicy`, `StandardVatPolicy`. `MembershipRefundPolicy` picks the refund strategy configured for the guest's membership level (GOLD → `GoldRefundPolicy`) and falls back to `StandardRefundPolicy`, so no class checks the level with an `if`.
 - **Without it:** Seasonal, membership and Ramadan rules would be interwoven with booking and payment code.
 - **Trade-off:** Each policy is a separate class. A new policy needs a class and wiring, while existing booking totals remain stable.
 - **UML roles:** [Strategy diagram](diagrams/rendered/HotelHub_Strategy.png). VAT is a separate calculation after pricing strategy selection.
@@ -78,7 +76,7 @@ The rendered package and class overview is [HotelHub_Overview.png](diagrams/rend
 - **Problem:** Email/SMS notices, housekeeping and audit output must react to booking changes without making the booking know concrete listeners.
 - **Participants:** `BookingEventPublisher`, `SimpleBookingEventPublisher`, `BookingEventListener`, `ConsoleEmailListener`, `ConsoleSmsListener`, `ConsoleHousekeepingListener`, `ConsoleAuditListener`, and `AuditLog`.
 - **Without it:** Booking lifecycle code would call each notification channel directly and become coupled to those channels.
-- **Trade-off:** The publisher catches failures per listener and continues delivery; the configured error handler reports listener failures without interrupting the booking operation.
+- **Trade-off:** The publisher catches failures per listener and continues delivery; the configured error handler reports listener failures without interrupting the booking operation. `ConsoleHousekeepingListener` informs housekeeping of each check-out, but `CheckOutCommand` creates the cleaning task itself through `HousekeepingService`. We kept that call direct because undoing a check-out must remove the same task, and a listener cannot tell an undo apart from a new event.
 - **UML roles:** [Observer diagram](diagrams/rendered/HotelHub_Observer.png).
 
 ### Command - receptionist undo and redo
@@ -92,7 +90,7 @@ The rendered package and class overview is [HotelHub_Overview.png](diagrams/rend
 
 ## 4. Acceptance scenarios
 
-The console option **Run acceptance scenarios** executes the 24 scenarios from Appendix A plus five regression cases (29 total). Each harness loads rooms through `RoomLoader` from `rooms.txt`; Y1-Y3 use the real SDK adapters, while other cases use deterministic fake gateways. It prints expected and actual values for P1-P5, Y1-Y3, R1-R5, L1-L9 and U1-U7. The added cases check past check-in, blocked-undo stack behavior, refunded cancellation, overlapping provisional bookings, and cancellation-undo conflicts.
+The console option **Run acceptance scenarios** executes the 24 scenarios from Appendix A plus five regression cases (29 total). Each harness loads rooms through `RoomLoader` from `rooms.txt`; Y1-Y3 use the real SDK adapters, while other cases use deterministic fake gateways. Notification checks (L5, L7) subscribe the real email, SMS, housekeeping and audit listeners and count what they send. It prints expected and actual values for P1-P5, Y1-Y3, R1-R5, L1-L9 and U1-U7, and prints the reason under every rejected case (Y2, L1, L3, L4, L8, U3). The added cases check past check-in, blocked-undo stack behavior, refunded cancellation, an overlapping pending booking, and cancellation-undo conflicts.
 
 | ID | Scenario | Expected result |
 |---|---|---|
@@ -151,11 +149,13 @@ The rebuild stores `Booking` objects through a `BookingRepository`; `Money` wrap
 
 ## 6. Part D - change impact
 
-As of 11 December 2026, the team reports that the instructor has not announced a functional day-five change request. Git uploads and pull requests are the normal C6 workflow and are not presented as a Part D change request. No `v1.0`/`v1.1` tags or `git diff --stat` are claimed. Confirm with the instructor whether the request is delayed or omitted. Once issued, tag the pre-change version `v1.0`, implement the requested change, tag `v1.1`, and replace this note with the actual one-page impact report.
+This section is completed after the change request is implemented. The version before the change is tagged `v1.0` and the version after it `v1.1`; the report then gives the `git diff --stat` between the two tags, the design decisions that made the change easy or hard, and what we would design differently.
 
 ## 7. Team contribution
 
-**Mu'min Awwad:** prepared the initial project skeleton and baseline structure. **Nada Nour:** continued from that skeleton and completed the remaining implementation and integration work, including fixes, verification, and branch/PR updates. This summary follows the team's account and should be checked against the actual Git history before submission.
+**Mu'min Awwad:** Maven project skeleton, the shared contracts and the main menu wiring; the value objects `Money`, `DateRange`, `Email` and `Guest`; the State pattern (booking lifecycle), the Builder (`BookingBuilder`), the repositories and `BookingService`, and the Command pattern with multi-level undo/redo and the receptionist menu (pull requests #2-#6). In review he made pending bookings reserve their dates, split the refund rules into separate strategies, made the acceptance runner use the real notification listeners and print rejection reasons, and brought the class diagrams in line with the code.
+
+**Nada Nour:** room types and the Factory Method loader; the pricing and refund strategies, the price decorators and VAT; the payment adapters and provider switching; the Observer listeners, housekeeping and the monthly report; the manager and housekeeping menus and the acceptance-scenario runner. She integrated both members' work into one application (pull request #7), reworking the State, Builder and Command code to fit the shared services, and wrote the design document and the UML diagrams.
 
 ## 8. AI usage statement
 
