@@ -204,34 +204,79 @@ public final class HotelConsoleMenu implements Menu {
     }
 
     private void housekeeping() {
-        out.println("Tasks: " + service.tasks());
-        if (yes("Mark a room clean? y/N: ")) service.clean(read("Room number: "));
+        var tasks = service.tasks();
+        if (tasks.isEmpty()) {
+            out.println("No rooms need cleaning.");
+            return;
+        }
+        out.println("Tasks: " + tasks);
+        if (!yes("Mark a room clean? y/N: ")) return;
+        while (true) {
+            String number = read("Room number (0 to cancel): ");
+            if (number.equals("0")) return;
+            if (tasks.stream().anyMatch(task -> task.roomNumber().equals(number))) {
+                service.clean(number);
+                out.println("Room " + number + " is now clean.");
+                return;
+            }
+            out.println("No cleaning task for room " + number + ". Choose one from the list.");
+        }
     }
 
     private void manager() {
-        out.println("1 Standard pricing 2 Ramadan Offer 3 Payment provider 4 Monthly report 5 Set today's date");
-        switch (read("> ")) {
-            case "1" -> service.setPricing(pricingPolicies.get("STANDARD"));
-            case "2" -> service.setPricing(pricingPolicies.get("RAMADAN"));
-            case "3" -> { out.println(paymentProviders); service.setProvider(read("Provider: ").toUpperCase(Locale.ROOT)); }
-            case "4" -> exportMonthlyReport();
-            case "5" -> setToday();
-            default -> out.println("Invalid choice");
+        while (true) {
+            out.println("1 Standard pricing 2 Ramadan Offer 3 Payment provider 4 Monthly report 5 Set today's date 0 Back");
+            switch (read("> ")) {
+                case "1" -> { service.setPricing(pricingPolicies.get("STANDARD")); out.println("Standard pricing is now active."); }
+                case "2" -> { service.setPricing(pricingPolicies.get("RAMADAN")); out.println("Ramadan Offer is now active."); }
+                case "3" -> changeProvider();
+                case "4" -> exportMonthlyReport();
+                case "5" -> setToday();
+                case "0" -> { }
+                default -> { out.println("Invalid choice"); continue; }
+            }
+            return;
+        }
+    }
+
+    private void changeProvider() {
+        out.println(paymentProviders);
+        while (true) {
+            String provider = read("Provider (0 to cancel): ").toUpperCase(Locale.ROOT);
+            if (provider.equals("0")) return;
+            if (paymentProviders.contains(provider)) {
+                service.setProvider(provider);
+                out.println("Payment provider is now " + provider + ".");
+                return;
+            }
+            out.println("Unknown provider. Choose one from the list.");
         }
     }
 
     private void setToday() {
-        LocalDate date = readDate("Demo date YYYY-MM-DD: ");
-        clock.setToday(date);
-        out.println("Today's date is now " + LocalDate.now(clock));
+        while (true) {
+            String input = read("Demo date YYYY-MM-DD (0 to cancel): ");
+            if (input.equals("0")) return;
+            try {
+                clock.setToday(LocalDate.parse(input));
+                out.println("Today's date is now " + LocalDate.now(clock));
+                return;
+            } catch (DateTimeException exception) {
+                out.println("Enter a valid date in YYYY-MM-DD format.");
+            }
+        }
     }
 
     private void exportMonthlyReport() {
-        YearMonth month;
-        try {
-            month = YearMonth.parse(read("Month YYYY-MM: "));
-        } catch (DateTimeException exception) {
-            throw new InvalidUserInputException("Enter a valid month in YYYY-MM format.");
+        YearMonth month = null;
+        while (month == null) {
+            String input = read("Month YYYY-MM (0 to cancel): ");
+            if (input.equals("0")) return;
+            try {
+                month = YearMonth.parse(input);
+            } catch (DateTimeException exception) {
+                out.println("Enter a valid month in YYYY-MM format.");
+            }
         }
         MonthlyReport report = service.report(month);
         String text = "Month: " + month + "\nOccupancy: "
