@@ -12,6 +12,7 @@ import hotelhub.time.AdjustableClock;
 import hotelhub.report.MonthlyReport;
 import hotelhub.exception.InvalidUserInputException;
 import hotelhub.exception.InvalidEmailException;
+import hotelhub.exception.RoomNotAvailableException;
 
 import java.io.PrintStream;
 import java.time.LocalDate;
@@ -75,11 +76,11 @@ public final class HotelConsoleMenu implements Menu {
                 switch (read("> ")) {
                     case "1" -> listRooms();
                     case "2" -> createBooking();
-                    case "3" -> out.println(service.pay(read("Booking id: ")).message());
-                    case "4" -> service.checkIn(read("Booking id: "));
-                    case "5" -> service.checkOut(read("Booking id: "));
-                    case "6" -> out.println("Refund: " + service.cancel(read("Booking id: ")));
-                    case "7" -> service.markNoShow(read("Booking id: "));
+                    case "3" -> pay();
+                    case "4" -> service.checkIn(readBookingId());
+                    case "5" -> service.checkOut(readBookingId());
+                    case "6" -> out.println("Refund: " + service.cancel(readBookingId()));
+                    case "7" -> service.markNoShow(readBookingId());
                     case "8" -> listBookings();
                     case "9" -> service.undo();
                     case "10" -> service.redo();
@@ -101,15 +102,95 @@ public final class HotelConsoleMenu implements Menu {
                 + booking.room().number() + " " + booking.stay() + " " + booking.status() + " " + booking.total()));
     }
 
+    /** Each invalid answer is asked again, so earlier answers are not lost. */
     private void createBooking() {
-        Guest guest = new Guest(read("Guest name: "), readEmail(),
+        Guest guest = new Guest(readName(), readEmail(),
                 read("Phone (optional): "), readMembershipLevel());
-        String roomNumber = read("Room number: ");
-        DateRange stay = new DateRange(readDate("Check-in YYYY-MM-DD: "),
-                readDate("Check-out YYYY-MM-DD: "));
-        Booking booking = service.create(guest, roomNumber, stay, yes("Extra bed? y/N: "),
-                yes("Airport pickup? y/N: "), yes("Late checkout? y/N: "), read("Special requests: "));
-        out.println("Created " + booking.id() + " total=" + booking.total() + " status=" + booking.status());
+        String roomNumber = readRoomNumber();
+        DateRange stay = readStay();
+        boolean extraBed = yes("Extra bed? y/N: ");
+        boolean airportPickup = yes("Airport pickup? y/N: ");
+        boolean lateCheckout = yes("Late checkout? y/N: ");
+        String requests = read("Special requests: ");
+        while (true) {
+            try {
+                Booking booking = service.create(guest, roomNumber, stay,
+                        extraBed, airportPickup, lateCheckout, requests);
+                out.println("Created " + booking.id() + " total=" + booking.total() + " status=" + booking.status());
+                return;
+            } catch (RoomNotAvailableException exception) {
+                out.println(exception.getMessage() + ". Choose another room or other dates.");
+                roomNumber = readRoomNumber();
+                stay = readStay();
+            }
+        }
+    }
+
+    private void pay() {
+        String id = readBookingId();
+        var result = service.pay(id);
+        if (!result.isSuccessful()) {
+            out.println(result.message());
+            return;
+        }
+        service.allBookings().stream().filter(booking -> booking.id().equals(id)).findFirst()
+                .ifPresent(booking -> out.println(result.message() + ": paid " + booking.total() + " USD"));
+    }
+
+    private String readName() {
+        while (true) {
+            String name = read("Guest name: ");
+            if (!name.isBlank()) return name;
+            out.println("Guest name is required.");
+        }
+    }
+
+    private String readRoomNumber() {
+        while (true) {
+            String number = read("Room number (0 to cancel): ");
+            if (number.equals("0")) throw new InvalidUserInputException("Cancelled.");
+            var room = service.allRooms().stream().filter(r -> r.number().equals(number)).findFirst();
+            if (room.isEmpty()) {
+                out.println("There is no room " + number + ". Use a number from the room list.");
+            } else if (!room.get().status().isBookable()) {
+                out.println("Room " + number + " is under maintenance.");
+            } else {
+                return number;
+            }
+        }
+    }
+
+    private DateRange readStay() {
+        LocalDate checkIn = retryDate("Check-in YYYY-MM-DD: ");
+        while (checkIn.isBefore(LocalDate.now(clock))) {
+            out.println("Check-in date cannot be in the past.");
+            checkIn = retryDate("Check-in YYYY-MM-DD: ");
+        }
+        LocalDate checkOut = retryDate("Check-out YYYY-MM-DD: ");
+        while (!checkOut.isAfter(checkIn)) {
+            out.println("Check-out must be after check-in.");
+            checkOut = retryDate("Check-out YYYY-MM-DD: ");
+        }
+        return new DateRange(checkIn, checkOut);
+    }
+
+    private LocalDate retryDate(String prompt) {
+        while (true) {
+            try {
+                return readDate(prompt);
+            } catch (InvalidUserInputException exception) {
+                out.println(exception.getMessage());
+            }
+        }
+    }
+
+    private String readBookingId() {
+        while (true) {
+            String id = read("Booking id (0 to cancel): ").toUpperCase(Locale.ROOT);
+            if (id.equals("0")) throw new InvalidUserInputException("Cancelled.");
+            if (service.allBookings().stream().anyMatch(booking -> booking.id().equals(id))) return id;
+            out.println("Booking not found: " + id);
+        }
     }
 
     private Email readEmail() {
@@ -166,11 +247,13 @@ public final class HotelConsoleMenu implements Menu {
 
     private boolean yes(String prompt) { return read(prompt).equalsIgnoreCase("y"); }
     private MembershipLevel readMembershipLevel() {
-        String input = read("Membership REGULAR/SILVER/GOLD: ").toUpperCase(Locale.ROOT);
-        try {
-            return MembershipLevel.valueOf(input);
-        } catch (IllegalArgumentException exception) {
-            throw new InvalidUserInputException("Membership must be REGULAR, SILVER, or GOLD.");
+        while (true) {
+            String input = read("Membership REGULAR/SILVER/GOLD: ").toUpperCase(Locale.ROOT);
+            try {
+                return MembershipLevel.valueOf(input);
+            } catch (IllegalArgumentException exception) {
+                out.println("Membership must be REGULAR, SILVER, or GOLD.");
+            }
         }
     }
     private LocalDate readDate(String prompt) {
